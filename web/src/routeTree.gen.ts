@@ -10,33 +10,138 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/_admin'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as AdminAdminIndexRouteImport } from './routes/_admin/admin/index'
+import { Route as AdminAdminTenantsRouteImport } from './routes/_admin/admin/tenants'
+import { Route as AppAppAgendaRouteImport } from './routes/_app/app/agenda'
+import { Route as AppAppAjustesRouteImport } from './routes/_app/app/ajustes'
+import { Route as AppAppCatalogoRouteImport } from './routes/_app/app/catalogo'
+import { Route as AppAppHandoffsRouteImport } from './routes/_app/app/handoffs'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/_admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAdminIndexRoute = AdminAdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAdminTenantsRoute = AdminAdminTenantsRouteImport.update({
+  id: '/admin/tenants',
+  path: '/admin/tenants',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AppAppAgendaRoute = AppAppAgendaRouteImport.update({
+  id: '/app/agenda',
+  path: '/app/agenda',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAppAjustesRoute = AppAppAjustesRouteImport.update({
+  id: '/app/ajustes',
+  path: '/app/ajustes',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAppCatalogoRoute = AppAppCatalogoRouteImport.update({
+  id: '/app/catalogo',
+  path: '/app/catalogo',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAppHandoffsRoute = AppAppHandoffsRouteImport.update({
+  id: '/app/handoffs',
+  path: '/app/handoffs',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/admin/tenants': typeof AdminAdminTenantsRoute
+  '/app/agenda': typeof AppAppAgendaRoute
+  '/app/ajustes': typeof AppAppAjustesRoute
+  '/app/catalogo': typeof AppAppCatalogoRoute
+  '/app/handoffs': typeof AppAppHandoffsRoute
+  '/admin/': typeof AdminAdminIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/admin/tenants': typeof AdminAdminTenantsRoute
+  '/app/agenda': typeof AppAppAgendaRoute
+  '/app/ajustes': typeof AppAppAjustesRoute
+  '/app/catalogo': typeof AppAppCatalogoRoute
+  '/app/handoffs': typeof AppAppHandoffsRoute
+  '/admin': typeof AdminAdminIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_admin': typeof AdminRouteWithChildren
+  '/_app': typeof AppRouteWithChildren
+  '/login': typeof LoginRoute
+  '/_admin/admin/tenants': typeof AdminAdminTenantsRoute
+  '/_app/app/agenda': typeof AppAppAgendaRoute
+  '/_app/app/ajustes': typeof AppAppAjustesRoute
+  '/_app/app/catalogo': typeof AppAppCatalogoRoute
+  '/_app/app/handoffs': typeof AppAppHandoffsRoute
+  '/_admin/admin/': typeof AdminAdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/admin/tenants'
+    | '/app/agenda'
+    | '/app/ajustes'
+    | '/app/catalogo'
+    | '/app/handoffs'
+    | '/admin/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/login'
+    | '/admin/tenants'
+    | '/app/agenda'
+    | '/app/ajustes'
+    | '/app/catalogo'
+    | '/app/handoffs'
+    | '/admin'
+  id:
+    | '__root__'
+    | '/'
+    | '/_admin'
+    | '/_app'
+    | '/login'
+    | '/_admin/admin/tenants'
+    | '/_app/app/agenda'
+    | '/_app/app/ajustes'
+    | '/_app/app/catalogo'
+    | '/_app/app/handoffs'
+    | '/_admin/admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
+  AppRoute: typeof AppRouteWithChildren
+  LoginRoute: typeof LoginRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +153,105 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_admin': {
+      id: '/_admin'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_admin/admin/': {
+      id: '/_admin/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminAdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/admin/tenants': {
+      id: '/_admin/admin/tenants'
+      path: '/admin/tenants'
+      fullPath: '/admin/tenants'
+      preLoaderRoute: typeof AdminAdminTenantsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_app/app/agenda': {
+      id: '/_app/app/agenda'
+      path: '/app/agenda'
+      fullPath: '/app/agenda'
+      preLoaderRoute: typeof AppAppAgendaRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/app/ajustes': {
+      id: '/_app/app/ajustes'
+      path: '/app/ajustes'
+      fullPath: '/app/ajustes'
+      preLoaderRoute: typeof AppAppAjustesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/app/catalogo': {
+      id: '/_app/app/catalogo'
+      path: '/app/catalogo'
+      fullPath: '/app/catalogo'
+      preLoaderRoute: typeof AppAppCatalogoRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/app/handoffs': {
+      id: '/_app/app/handoffs'
+      path: '/app/handoffs'
+      fullPath: '/app/handoffs'
+      preLoaderRoute: typeof AppAppHandoffsRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
+interface AdminRouteChildren {
+  AdminAdminTenantsRoute: typeof AdminAdminTenantsRoute
+  AdminAdminIndexRoute: typeof AdminAdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminAdminTenantsRoute: AdminAdminTenantsRoute,
+  AdminAdminIndexRoute: AdminAdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface AppRouteChildren {
+  AppAppAgendaRoute: typeof AppAppAgendaRoute
+  AppAppAjustesRoute: typeof AppAppAjustesRoute
+  AppAppCatalogoRoute: typeof AppAppCatalogoRoute
+  AppAppHandoffsRoute: typeof AppAppHandoffsRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAppAgendaRoute: AppAppAgendaRoute,
+  AppAppAjustesRoute: AppAppAjustesRoute,
+  AppAppCatalogoRoute: AppAppCatalogoRoute,
+  AppAppHandoffsRoute: AppAppHandoffsRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
+  AppRoute: AppRouteWithChildren,
+  LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

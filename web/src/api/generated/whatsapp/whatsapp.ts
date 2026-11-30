@@ -29,7 +29,10 @@ import type {
   VerifyWebhookWebhooksWhatsappGetParams
 } from '../endpoints.schemas';
 
+import { customFetch } from '../../mutator';
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -47,25 +50,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
-
-export type verifyWebhookWebhooksWhatsappGetResponse200 = {
-  data: string
-  status: 200
-}
-
-export type verifyWebhookWebhooksWhatsappGetResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type verifyWebhookWebhooksWhatsappGetResponseSuccess = (verifyWebhookWebhooksWhatsappGetResponse200) & {
-  headers: Headers;
-};
-export type verifyWebhookWebhooksWhatsappGetResponseError = (verifyWebhookWebhooksWhatsappGetResponse422) & {
-  headers: Headers;
-};
-
-export type verifyWebhookWebhooksWhatsappGetResponse = (verifyWebhookWebhooksWhatsappGetResponseSuccess | verifyWebhookWebhooksWhatsappGetResponseError)
 
 export const getVerifyWebhookWebhooksWhatsappGetUrl = (params?: VerifyWebhookWebhooksWhatsappGetParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -86,23 +70,16 @@ export const getVerifyWebhookWebhooksWhatsappGetUrl = (params?: VerifyWebhookWeb
  * Handle Meta's webhook subscription verification handshake.
  * @summary Verify Webhook
  */
-export const verifyWebhookWebhooksWhatsappGet = async (params?: VerifyWebhookWebhooksWhatsappGetParams, options?: RequestInit): Promise<verifyWebhookWebhooksWhatsappGetResponse> => {
+export const verifyWebhookWebhooksWhatsappGet = async (params?: VerifyWebhookWebhooksWhatsappGetParams, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  const res = await fetch(getVerifyWebhookWebhooksWhatsappGetUrl(params),
+  return customFetch<string>(getVerifyWebhookWebhooksWhatsappGetUrl(params),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: verifyWebhookWebhooksWhatsappGetResponse['data'] = body ? (contentType.includes('json') ? JSON.parse(body) : body) : body !== null && contentType && !contentType.includes('json') ? body : {}
-  return { data, status: res.status, headers: res.headers } as verifyWebhookWebhooksWhatsappGetResponse
-}
+);}
 
 
 
@@ -115,16 +92,16 @@ export const getVerifyWebhookWebhooksWhatsappGetQueryKey = (params?: VerifyWebho
     }
 
 
-export const getVerifyWebhookWebhooksWhatsappGetQueryOptions = <TData = Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>, TError = HTTPValidationError>(params?: VerifyWebhookWebhooksWhatsappGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>, TError, TData>>, fetch?: RequestInit}
+export const getVerifyWebhookWebhooksWhatsappGetQueryOptions = <TData = Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>, TError = HTTPValidationError>(params?: VerifyWebhookWebhooksWhatsappGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getVerifyWebhookWebhooksWhatsappGetQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>> = ({ signal }) => verifyWebhookWebhooksWhatsappGet(params, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>> = ({ signal }) => verifyWebhookWebhooksWhatsappGet(params, { signal, ...requestOptions });
 
 
 
@@ -148,7 +125,7 @@ export function useVerifyWebhookWebhooksWhatsappGet<TData = Awaited<ReturnType<t
           TError,
           Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -162,7 +139,7 @@ export function useVerifyWebhookWebhooksWhatsappGet<TData = Awaited<ReturnType<t
           TError,
           Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -170,7 +147,7 @@ export function useVerifyWebhookWebhooksWhatsappGet<TData = Awaited<ReturnType<t
  * @summary Verify Webhook
  */
 export function useVerifyWebhookWebhooksWhatsappGet<TData = Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>, TError = HTTPValidationError>(
- params?: VerifyWebhookWebhooksWhatsappGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>, TError, TData>>, fetch?: RequestInit}
+ params?: VerifyWebhookWebhooksWhatsappGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -178,7 +155,7 @@ export function useVerifyWebhookWebhooksWhatsappGet<TData = Awaited<ReturnType<t
  * @summary Verify Webhook
  */
 export function useVerifyWebhookWebhooksWhatsappGet<TData = Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>, TError = HTTPValidationError>(
- params?: VerifyWebhookWebhooksWhatsappGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>, TError, TData>>, fetch?: RequestInit}
+ params?: VerifyWebhookWebhooksWhatsappGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof verifyWebhookWebhooksWhatsappGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -194,25 +171,6 @@ export function useVerifyWebhookWebhooksWhatsappGet<TData = Awaited<ReturnType<t
 
 
 
-export type receiveWebhookWebhooksWhatsappPostResponse200 = {
-  data: ReceiveWebhookWebhooksWhatsappPost200
-  status: 200
-}
-
-export type receiveWebhookWebhooksWhatsappPostResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type receiveWebhookWebhooksWhatsappPostResponseSuccess = (receiveWebhookWebhooksWhatsappPostResponse200) & {
-  headers: Headers;
-};
-export type receiveWebhookWebhooksWhatsappPostResponseError = (receiveWebhookWebhooksWhatsappPostResponse422) & {
-  headers: Headers;
-};
-
-export type receiveWebhookWebhooksWhatsappPostResponse = (receiveWebhookWebhooksWhatsappPostResponseSuccess | receiveWebhookWebhooksWhatsappPostResponseError)
-
 export const getReceiveWebhookWebhooksWhatsappPostUrl = () => {
 
 
@@ -225,23 +183,16 @@ export const getReceiveWebhookWebhooksWhatsappPostUrl = () => {
  * Verify HMAC signature, deduplicate by wamid in Redis, enqueue on Taskiq, return 200 OK.
  * @summary Receive Webhook
  */
-export const receiveWebhookWebhooksWhatsappPost = async ( options?: RequestInit): Promise<receiveWebhookWebhooksWhatsappPostResponse> => {
+export const receiveWebhookWebhooksWhatsappPost = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReceiveWebhookWebhooksWhatsappPost200> => {
 
-  const res = await fetch(getReceiveWebhookWebhooksWhatsappPostUrl(),
+  return customFetch<ReceiveWebhookWebhooksWhatsappPost200>(getReceiveWebhookWebhooksWhatsappPostUrl(),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: receiveWebhookWebhooksWhatsappPostResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as receiveWebhookWebhooksWhatsappPostResponse
-}
+);}
 
 
 
@@ -250,15 +201,15 @@ export const receiveWebhookWebhooksWhatsappPost = async ( options?: RequestInit)
 export const getReceiveWebhookWebhooksWhatsappPostMutationKey = () => ['receiveWebhookWebhooksWhatsappPost'] as const;
 
 export const getReceiveWebhookWebhooksWhatsappPostMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveWebhookWebhooksWhatsappPost>>, TError,void, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveWebhookWebhooksWhatsappPost>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof receiveWebhookWebhooksWhatsappPost>>, TError,void, TContext> => {
 
 const mutationKey = getReceiveWebhookWebhooksWhatsappPostMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -266,7 +217,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof receiveWebhookWebhooksWhatsappPost>>, void> = () => {
 
 
-          return  receiveWebhookWebhooksWhatsappPost(fetchOptions)
+          return  receiveWebhookWebhooksWhatsappPost(requestOptions)
         }
 
 
@@ -286,7 +237,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
  * @summary Receive Webhook
  */
 export const useReceiveWebhookWebhooksWhatsappPost = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveWebhookWebhooksWhatsappPost>>, TError,void, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveWebhookWebhooksWhatsappPost>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof receiveWebhookWebhooksWhatsappPost>>,
         TError,
@@ -295,26 +246,7 @@ export const useReceiveWebhookWebhooksWhatsappPost = <TError = HTTPValidationErr
       > => {
       return useMutation(getReceiveWebhookWebhooksWhatsappPostMutationOptions(options), queryClient);
     }
-    export type receiveWhatsappFlowWebhooksWhatsappFlowsPostResponse200 = {
-  data: string
-  status: 200
-}
-
-export type receiveWhatsappFlowWebhooksWhatsappFlowsPostResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type receiveWhatsappFlowWebhooksWhatsappFlowsPostResponseSuccess = (receiveWhatsappFlowWebhooksWhatsappFlowsPostResponse200) & {
-  headers: Headers;
-};
-export type receiveWhatsappFlowWebhooksWhatsappFlowsPostResponseError = (receiveWhatsappFlowWebhooksWhatsappFlowsPostResponse422) & {
-  headers: Headers;
-};
-
-export type receiveWhatsappFlowWebhooksWhatsappFlowsPostResponse = (receiveWhatsappFlowWebhooksWhatsappFlowsPostResponseSuccess | receiveWhatsappFlowWebhooksWhatsappFlowsPostResponseError)
-
-export const getReceiveWhatsappFlowWebhooksWhatsappFlowsPostUrl = () => {
+    export const getReceiveWhatsappFlowWebhooksWhatsappFlowsPostUrl = () => {
 
 
 
@@ -326,23 +258,16 @@ export const getReceiveWhatsappFlowWebhooksWhatsappFlowsPostUrl = () => {
  * Handle encrypted WhatsApp Flows data endpoint using global Tech Provider RSA key.
  * @summary Receive Whatsapp Flow
  */
-export const receiveWhatsappFlowWebhooksWhatsappFlowsPost = async ( options?: RequestInit): Promise<receiveWhatsappFlowWebhooksWhatsappFlowsPostResponse> => {
+export const receiveWhatsappFlowWebhooksWhatsappFlowsPost = async ( options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  const res = await fetch(getReceiveWhatsappFlowWebhooksWhatsappFlowsPostUrl(),
+  return customFetch<string>(getReceiveWhatsappFlowWebhooksWhatsappFlowsPostUrl(),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: receiveWhatsappFlowWebhooksWhatsappFlowsPostResponse['data'] = body ? (contentType.includes('json') ? JSON.parse(body) : body) : body !== null && contentType && !contentType.includes('json') ? body : {}
-  return { data, status: res.status, headers: res.headers } as receiveWhatsappFlowWebhooksWhatsappFlowsPostResponse
-}
+);}
 
 
 
@@ -351,15 +276,15 @@ export const receiveWhatsappFlowWebhooksWhatsappFlowsPost = async ( options?: Re
 export const getReceiveWhatsappFlowWebhooksWhatsappFlowsPostMutationKey = () => ['receiveWhatsappFlowWebhooksWhatsappFlowsPost'] as const;
 
 export const getReceiveWhatsappFlowWebhooksWhatsappFlowsPostMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveWhatsappFlowWebhooksWhatsappFlowsPost>>, TError,void, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveWhatsappFlowWebhooksWhatsappFlowsPost>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof receiveWhatsappFlowWebhooksWhatsappFlowsPost>>, TError,void, TContext> => {
 
 const mutationKey = getReceiveWhatsappFlowWebhooksWhatsappFlowsPostMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -367,7 +292,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof receiveWhatsappFlowWebhooksWhatsappFlowsPost>>, void> = () => {
 
 
-          return  receiveWhatsappFlowWebhooksWhatsappFlowsPost(fetchOptions)
+          return  receiveWhatsappFlowWebhooksWhatsappFlowsPost(requestOptions)
         }
 
 
@@ -387,7 +312,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
  * @summary Receive Whatsapp Flow
  */
 export const useReceiveWhatsappFlowWebhooksWhatsappFlowsPost = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveWhatsappFlowWebhooksWhatsappFlowsPost>>, TError,void, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveWhatsappFlowWebhooksWhatsappFlowsPost>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof receiveWhatsappFlowWebhooksWhatsappFlowsPost>>,
         TError,
@@ -396,26 +321,7 @@ export const useReceiveWhatsappFlowWebhooksWhatsappFlowsPost = <TError = HTTPVal
       > => {
       return useMutation(getReceiveWhatsappFlowWebhooksWhatsappFlowsPostMutationOptions(options), queryClient);
     }
-    export type receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponse200 = {
-  data: string
-  status: 200
-}
-
-export type receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponseSuccess = (receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponse200) & {
-  headers: Headers;
-};
-export type receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponseError = (receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponse422) & {
-  headers: Headers;
-};
-
-export type receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponse = (receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponseSuccess | receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponseError)
-
-export const getReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostUrl = (phoneNumberId: string,) => {
+    export const getReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostUrl = (phoneNumberId: string,) => {
 
 
 
@@ -427,23 +333,16 @@ export const getReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostU
  * Handle encrypted WhatsApp Flows data endpoint bound to a specific tenant channel.
  * @summary Receive Tenant Whatsapp Flow
  */
-export const receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost = async (phoneNumberId: string, options?: RequestInit): Promise<receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponse> => {
+export const receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost = async (phoneNumberId: string, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  const res = await fetch(getReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostUrl(phoneNumberId),
+  return customFetch<string>(getReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostUrl(phoneNumberId),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponse['data'] = body ? (contentType.includes('json') ? JSON.parse(body) : body) : body !== null && contentType && !contentType.includes('json') ? body : {}
-  return { data, status: res.status, headers: res.headers } as receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostResponse
-}
+);}
 
 
 
@@ -452,15 +351,15 @@ export const receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost = a
 export const getReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostMutationKey = () => ['receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost'] as const;
 
 export const getReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost>>, TError,ReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost>>, TError,ReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost>>, TError,ReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostMutationVariables, TContext> => {
 
 const mutationKey = getReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -468,7 +367,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost>>, ReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostMutationVariables> = (props) => {
           const {phoneNumberId} = props ?? {};
 
-          return  receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost(phoneNumberId,fetchOptions)
+          return  receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost(phoneNumberId,requestOptions)
         }
 
 
@@ -488,7 +387,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
  * @summary Receive Tenant Whatsapp Flow
  */
 export const useReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost>>, TError,ReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost>>, TError,ReceiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof receiveTenantWhatsappFlowWebhooksWhatsappFlowsPhoneNumberIdPost>>,
         TError,

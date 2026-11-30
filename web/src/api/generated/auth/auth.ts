@@ -24,15 +24,18 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AuthUserResponse,
   HTTPValidationError,
   LoginRequest,
-  TenantBootstrapResponse,
-  TenantCreateRequest,
-  TokenResponse,
-  UserResponse
+  LoginResponse,
+  LogoutResponse,
+  RefreshResponse
 } from '../endpoints.schemas';
 
+import { customFetch } from '../../mutator';
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
@@ -71,122 +74,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type registerTenantApiV1AuthRegisterPostResponse201 = {
-  data: TenantBootstrapResponse
-  status: 201
-}
-
-export type registerTenantApiV1AuthRegisterPostResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type registerTenantApiV1AuthRegisterPostResponseSuccess = (registerTenantApiV1AuthRegisterPostResponse201) & {
-  headers: Headers;
-};
-export type registerTenantApiV1AuthRegisterPostResponseError = (registerTenantApiV1AuthRegisterPostResponse422) & {
-  headers: Headers;
-};
-
-export type registerTenantApiV1AuthRegisterPostResponse = (registerTenantApiV1AuthRegisterPostResponseSuccess | registerTenantApiV1AuthRegisterPostResponseError)
-
-export const getRegisterTenantApiV1AuthRegisterPostUrl = () => {
-
-
-
-
-  return `/api/v1/auth/register`
-}
-
-/**
- * @summary Register Tenant
- */
-export const registerTenantApiV1AuthRegisterPost = async (tenantCreateRequest: TenantCreateRequest, options?: RequestInit): Promise<registerTenantApiV1AuthRegisterPostResponse> => {
-
-  const res = await fetch(getRegisterTenantApiV1AuthRegisterPostUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(tenantCreateRequest)
-  }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: registerTenantApiV1AuthRegisterPostResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as registerTenantApiV1AuthRegisterPostResponse
-}
-
-
-
-
-
-export const getRegisterTenantApiV1AuthRegisterPostMutationKey = () => ['registerTenantApiV1AuthRegisterPost'] as const;
-
-export const getRegisterTenantApiV1AuthRegisterPostMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerTenantApiV1AuthRegisterPost>>, TError,RegisterTenantApiV1AuthRegisterPostMutationVariables, TContext>, fetch?: RequestInit}
-): UseMutationOptions<Awaited<ReturnType<typeof registerTenantApiV1AuthRegisterPost>>, TError,RegisterTenantApiV1AuthRegisterPostMutationVariables, TContext> => {
-
-const mutationKey = getRegisterTenantApiV1AuthRegisterPostMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerTenantApiV1AuthRegisterPost>>, RegisterTenantApiV1AuthRegisterPostMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  registerTenantApiV1AuthRegisterPost(data,fetchOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RegisterTenantApiV1AuthRegisterPostMutationResult = NonNullable<Awaited<ReturnType<typeof registerTenantApiV1AuthRegisterPost>>>
-    export type RegisterTenantApiV1AuthRegisterPostMutationBody = TenantCreateRequest
-    export type RegisterTenantApiV1AuthRegisterPostMutationError = HTTPValidationError
-    export type RegisterTenantApiV1AuthRegisterPostMutationVariables = {data: TenantCreateRequest}
-
-    /** @summary Register Tenant */
-export const useRegisterTenantApiV1AuthRegisterPost = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerTenantApiV1AuthRegisterPost>>, TError,RegisterTenantApiV1AuthRegisterPostMutationVariables, TContext>, fetch?: RequestInit}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof registerTenantApiV1AuthRegisterPost>>,
-        TError,
-        RegisterTenantApiV1AuthRegisterPostMutationVariables,
-        TContext
-      > => {
-      return useMutation(getRegisterTenantApiV1AuthRegisterPostMutationOptions(options), queryClient);
-    }
-    export type loginApiV1AuthLoginPostResponse200 = {
-  data: TokenResponse
-  status: 200
-}
-
-export type loginApiV1AuthLoginPostResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type loginApiV1AuthLoginPostResponseSuccess = (loginApiV1AuthLoginPostResponse200) & {
-  headers: Headers;
-};
-export type loginApiV1AuthLoginPostResponseError = (loginApiV1AuthLoginPostResponse422) & {
-  headers: Headers;
-};
-
-export type loginApiV1AuthLoginPostResponse = (loginApiV1AuthLoginPostResponseSuccess | loginApiV1AuthLoginPostResponseError)
-
 export const getLoginApiV1AuthLoginPostUrl = () => {
 
 
@@ -196,25 +83,19 @@ export const getLoginApiV1AuthLoginPostUrl = () => {
 }
 
 /**
+ * Authenticate user by email/password and set HttpOnly JWT cookies.
  * @summary Login
  */
-export const loginApiV1AuthLoginPost = async (loginRequest: LoginRequest, options?: RequestInit): Promise<loginApiV1AuthLoginPostResponse> => {
+export const loginApiV1AuthLoginPost = async (loginRequest: LoginRequest, options?: Parameters<typeof customFetch>[1]): Promise<LoginResponse> => {
 
-  const res = await fetch(getLoginApiV1AuthLoginPostUrl(),
+  return customFetch<LoginResponse>(getLoginApiV1AuthLoginPostUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(loginRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: loginApiV1AuthLoginPostResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as loginApiV1AuthLoginPostResponse
-}
+);}
 
 
 
@@ -223,15 +104,15 @@ export const loginApiV1AuthLoginPost = async (loginRequest: LoginRequest, option
 export const getLoginApiV1AuthLoginPostMutationKey = () => ['loginApiV1AuthLoginPost'] as const;
 
 export const getLoginApiV1AuthLoginPostMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginApiV1AuthLoginPost>>, TError,LoginApiV1AuthLoginPostMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginApiV1AuthLoginPost>>, TError,LoginApiV1AuthLoginPostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof loginApiV1AuthLoginPost>>, TError,LoginApiV1AuthLoginPostMutationVariables, TContext> => {
 
 const mutationKey = getLoginApiV1AuthLoginPostMutationKey();
-const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, fetch: undefined};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -239,7 +120,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof loginApiV1AuthLoginPost>>, LoginApiV1AuthLoginPostMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  loginApiV1AuthLoginPost(data,fetchOptions)
+          return  loginApiV1AuthLoginPost(data,requestOptions)
         }
 
 
@@ -254,9 +135,12 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type LoginApiV1AuthLoginPostMutationError = HTTPValidationError
     export type LoginApiV1AuthLoginPostMutationVariables = {data: LoginRequest}
 
-    /** @summary Login */
+    /**
+ * Authenticate user by email/password and set HttpOnly JWT cookies.
+ * @summary Login
+ */
 export const useLoginApiV1AuthLoginPost = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginApiV1AuthLoginPost>>, TError,LoginApiV1AuthLoginPostMutationVariables, TContext>, fetch?: RequestInit}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginApiV1AuthLoginPost>>, TError,LoginApiV1AuthLoginPostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof loginApiV1AuthLoginPost>>,
         TError,
@@ -265,19 +149,157 @@ export const useLoginApiV1AuthLoginPost = <TError = HTTPValidationError,
       > => {
       return useMutation(getLoginApiV1AuthLoginPostMutationOptions(options), queryClient);
     }
-    export type getMeApiV1AuthMeGetResponse200 = {
-  data: UserResponse
-  status: 200
+    export const getRefreshSessionApiV1AuthRefreshPostUrl = () => {
+
+
+
+
+  return `/api/v1/auth/refresh`
 }
 
-export type getMeApiV1AuthMeGetResponseSuccess = (getMeApiV1AuthMeGetResponse200) & {
-  headers: Headers;
-};
-;
+/**
+ * Rotate refresh token cookie via Redis whitelist and reissue access cookie.
+ * @summary Refresh Session
+ */
+export const refreshSessionApiV1AuthRefreshPost = async ( options?: Parameters<typeof customFetch>[1]): Promise<RefreshResponse> => {
 
-export type getMeApiV1AuthMeGetResponse = (getMeApiV1AuthMeGetResponseSuccess)
+  return customFetch<RefreshResponse>(getRefreshSessionApiV1AuthRefreshPostUrl(),
+  {
+    ...options,
+    method: 'POST'
 
-export const getGetMeApiV1AuthMeGetUrl = () => {
+
+  }
+);}
+
+
+
+
+
+export const getRefreshSessionApiV1AuthRefreshPostMutationKey = () => ['refreshSessionApiV1AuthRefreshPost'] as const;
+
+export const getRefreshSessionApiV1AuthRefreshPostMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshSessionApiV1AuthRefreshPost>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshSessionApiV1AuthRefreshPost>>, TError,void, TContext> => {
+
+const mutationKey = getRefreshSessionApiV1AuthRefreshPostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshSessionApiV1AuthRefreshPost>>, void> = () => {
+
+
+          return  refreshSessionApiV1AuthRefreshPost(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshSessionApiV1AuthRefreshPostMutationResult = NonNullable<Awaited<ReturnType<typeof refreshSessionApiV1AuthRefreshPost>>>
+
+    export type RefreshSessionApiV1AuthRefreshPostMutationError = unknown
+
+
+    /**
+ * Rotate refresh token cookie via Redis whitelist and reissue access cookie.
+ * @summary Refresh Session
+ */
+export const useRefreshSessionApiV1AuthRefreshPost = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshSessionApiV1AuthRefreshPost>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshSessionApiV1AuthRefreshPost>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRefreshSessionApiV1AuthRefreshPostMutationOptions(options), queryClient);
+    }
+    export const getLogoutApiV1AuthLogoutPostUrl = () => {
+
+
+
+
+  return `/api/v1/auth/logout`
+}
+
+/**
+ * Revoke refresh token in Redis and clear HttpOnly session cookies.
+ * @summary Logout
+ */
+export const logoutApiV1AuthLogoutPost = async ( options?: Parameters<typeof customFetch>[1]): Promise<LogoutResponse> => {
+
+  return customFetch<LogoutResponse>(getLogoutApiV1AuthLogoutPostUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getLogoutApiV1AuthLogoutPostMutationKey = () => ['logoutApiV1AuthLogoutPost'] as const;
+
+export const getLogoutApiV1AuthLogoutPostMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>, TError,void, TContext> => {
+
+const mutationKey = getLogoutApiV1AuthLogoutPostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>, void> = () => {
+
+
+          return  logoutApiV1AuthLogoutPost(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LogoutApiV1AuthLogoutPostMutationResult = NonNullable<Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>>
+
+    export type LogoutApiV1AuthLogoutPostMutationError = unknown
+
+
+    /**
+ * Revoke refresh token in Redis and clear HttpOnly session cookies.
+ * @summary Logout
+ */
+export const useLogoutApiV1AuthLogoutPost = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getLogoutApiV1AuthLogoutPostMutationOptions(options), queryClient);
+    }
+    export const getGetMeApiV1AuthMeGetUrl = () => {
 
 
 
@@ -286,25 +308,19 @@ export const getGetMeApiV1AuthMeGetUrl = () => {
 }
 
 /**
+ * Return profile metadata for the currently authenticated user.
  * @summary Get Me
  */
-export const getMeApiV1AuthMeGet = async ( options?: RequestInit): Promise<getMeApiV1AuthMeGetResponse> => {
+export const getMeApiV1AuthMeGet = async ( options?: Parameters<typeof customFetch>[1]): Promise<AuthUserResponse> => {
 
-  const res = await fetch(getGetMeApiV1AuthMeGetUrl(),
+  return customFetch<AuthUserResponse>(getGetMeApiV1AuthMeGetUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getMeApiV1AuthMeGetResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getMeApiV1AuthMeGetResponse
-}
+);}
 
 
 
@@ -317,16 +333,16 @@ export const getGetMeApiV1AuthMeGetQueryKey = () => {
     }
 
 
-export const getGetMeApiV1AuthMeGetQueryOptions = <TData = Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError, TData>>, fetch?: RequestInit}
+export const getGetMeApiV1AuthMeGetQueryOptions = <TData = Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetMeApiV1AuthMeGetQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>> = ({ signal }) => getMeApiV1AuthMeGet({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>> = ({ signal }) => getMeApiV1AuthMeGet({ signal, ...requestOptions });
 
 
 
@@ -339,7 +355,10 @@ export type GetMeApiV1AuthMeGetQueryResult = NonNullable<Awaited<ReturnType<type
 export type GetMeApiV1AuthMeGetQueryError = unknown
 
 
-/** @summary Get Me */
+/**
+ * Return profile metadata for the currently authenticated user.
+ * @summary Get Me
+ */
 export function useGetMeApiV1AuthMeGet<TData = Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -347,10 +366,13 @@ export function useGetMeApiV1AuthMeGet<TData = Awaited<ReturnType<typeof getMeAp
           TError,
           Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get Me */
+/**
+ * Return profile metadata for the currently authenticated user.
+ * @summary Get Me
+ */
 export function useGetMeApiV1AuthMeGet<TData = Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -358,17 +380,23 @@ export function useGetMeApiV1AuthMeGet<TData = Awaited<ReturnType<typeof getMeAp
           TError,
           Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get Me */
+/**
+ * Return profile metadata for the currently authenticated user.
+ * @summary Get Me
+ */
 export function useGetMeApiV1AuthMeGet<TData = Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get Me */
+/**
+ * Return profile metadata for the currently authenticated user.
+ * @summary Get Me
+ */
 export function useGetMeApiV1AuthMeGet<TData = Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeApiV1AuthMeGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 

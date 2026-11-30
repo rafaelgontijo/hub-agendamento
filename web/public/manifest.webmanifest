@@ -1,0 +1,20 @@
+{
+  "name": "Hub Agendamento",
+  "short_name": "Hub Agenda",
+  "description": "Painel do Lojista e Backoffice do Hub Digital de Agendamento",
+  "lang": "pt-BR",
+  "start_url": "/app/agenda",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#18181b",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

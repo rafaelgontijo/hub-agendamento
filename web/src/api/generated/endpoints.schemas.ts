@@ -4,9 +4,92 @@
  * Hub Digital & Chatbot de Agendamento
  * OpenAPI spec version: 0.1.0
  */
-export interface AppointmentCancelRequest {
-  reason?: string | null;
-  enforce_policy?: boolean;
+export type AdminMetricsResponseRedisStatus = typeof AdminMetricsResponseRedisStatus[keyof typeof AdminMetricsResponseRedisStatus];
+
+
+export const AdminMetricsResponseRedisStatus = {
+  ok: 'ok',
+  error: 'error',
+} as const;
+
+export interface AdminMetricsResponse {
+  total_tenants: number;
+  active_tenants: number;
+  suspended_tenants: number;
+  monthly_appointments: number;
+  queue_pending_messages: number;
+  redis_status: AdminMetricsResponseRedisStatus;
+}
+
+export interface AdminWhatsAppSummary {
+  phone_number_id: string;
+  display_name?: string | null;
+  whatsapp_flow_id?: string | null;
+  has_custom_access_token?: boolean;
+  is_active?: boolean;
+}
+
+export interface AdminTenantSummary {
+  id: string;
+  name: string;
+  slug: string;
+  business_type: string;
+  plan: string;
+  max_professionals: number;
+  max_monthly_appointments: number | null;
+  phone: string | null;
+  address: string | null;
+  timezone: string;
+  is_active: boolean;
+  created_at: string;
+  whatsapp?: AdminWhatsAppSummary | null;
+}
+
+export interface UserResponse {
+  id: string;
+  tenant_id: string | null;
+  email: string;
+  full_name: string;
+  role: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AdminTenantCreateResponse {
+  tenant: AdminTenantSummary;
+  owner: UserResponse;
+}
+
+export type AdminTenantUpdateRequestPlan = typeof AdminTenantUpdateRequestPlan[keyof typeof AdminTenantUpdateRequestPlan] | null;
+
+
+export const AdminTenantUpdateRequestPlan = {
+  starter: 'starter',
+  pro: 'pro',
+  enterprise: 'enterprise',
+} as const;
+
+export interface AdminTenantUpdateRequest {
+  name?: string | null;
+  business_type?: string | null;
+  plan?: AdminTenantUpdateRequestPlan;
+  max_professionals?: number | null;
+  max_monthly_appointments?: number | null;
+  is_active?: boolean | null;
+  phone?: string | null;
+  address?: string | null;
+}
+
+export interface AdminWhatsAppConfigRequest {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  phone_number_id: string;
+  display_name?: string | null;
+  access_token?: string | null;
+  whatsapp_flow_id?: string | null;
+  is_active?: boolean;
 }
 
 export interface RequestedItemInput {
@@ -14,8 +97,13 @@ export interface RequestedItemInput {
   professional_id?: string | null;
 }
 
-export interface AppointmentCreateRequest {
-  customer_id: string;
+/**
+ * Walk-in / shop-owner booking request accepting customer_id OR inline phone/name.
+ */
+export interface AppAppointmentCreateRequest {
+  customer_id?: string | null;
+  customer_phone?: string | null;
+  customer_name?: string | null;
   starts_at: string;
   /**
      * @minItems 1
@@ -28,7 +116,9 @@ export interface AppointmentCreateRequest {
 export interface AppointmentItemResponse {
   id: string;
   service_id: string;
+  service_name?: string | null;
   professional_id: string;
+  professional_name?: string | null;
   sequence_order: number;
   price_cents: number;
   duration_minutes: number;
@@ -49,6 +139,8 @@ export interface AppointmentResponse {
   id: string;
   tenant_id: string;
   customer_id: string;
+  customer_name?: string | null;
+  customer_phone?: string | null;
   status: string;
   starts_at: string;
   ends_at: string;
@@ -60,6 +152,22 @@ export interface AppointmentResponse {
   created_at: string;
 }
 
+export type AppointmentStatusUpdateRequestStatus = typeof AppointmentStatusUpdateRequestStatus[keyof typeof AppointmentStatusUpdateRequestStatus];
+
+
+export const AppointmentStatusUpdateRequestStatus = {
+  scheduled: 'scheduled',
+  confirmed: 'confirmed',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  no_show: 'no_show',
+} as const;
+
+export interface AppointmentStatusUpdateRequest {
+  status: AppointmentStatusUpdateRequestStatus;
+  reason?: string | null;
+}
+
 export interface AssignedSlotResponse {
   service_id: string;
   professional_id: string;
@@ -68,6 +176,26 @@ export interface AssignedSlotResponse {
   service_ends_at: string;
   slot_ends_at: string;
   applied_buffer_minutes: number;
+}
+
+export type AuthUserResponseRole = typeof AuthUserResponseRole[keyof typeof AuthUserResponseRole];
+
+
+export const AuthUserResponseRole = {
+  super_admin: 'super_admin',
+  owner: 'owner',
+  staff: 'staff',
+} as const;
+
+export interface AuthUserResponse {
+  id: string;
+  email: string;
+  full_name: string;
+  role: AuthUserResponseRole;
+  tenant_id: string | null;
+  tenant_name?: string | null;
+  is_active: boolean;
+  created_at: string;
 }
 
 export interface AvailabilityQueryRequest {
@@ -101,16 +229,6 @@ export interface BusinessHourResponse {
   day_of_week: number;
   start_time: string;
   end_time: string;
-}
-
-export interface ConversationResponse {
-  id: string;
-  tenant_id: string;
-  customer_id: string;
-  channel: string;
-  status: string;
-  handoff_until: string | null;
-  last_message_at: string;
 }
 
 export interface CustomerCreateRequest {
@@ -177,6 +295,19 @@ export interface ValidationError {
 
 export interface HTTPValidationError {
   detail?: ValidationError[];
+}
+
+export interface HandoffConversationResponse {
+  id: string;
+  tenant_id: string;
+  customer_id: string;
+  customer_name?: string | null;
+  customer_phone: string;
+  channel: string;
+  status: string;
+  handoff_until: string | null;
+  last_message_at: string;
+  last_message_preview?: string | null;
 }
 
 export interface HandoffEnableRequest {
@@ -276,6 +407,16 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface LoginResponse {
+  user: AuthUserResponse;
+  access_token: string;
+  token_type?: string;
+}
+
+export interface LogoutResponse {
+  status?: string;
+}
+
 export interface MessageResponse {
   id: string;
   conversation_id: string;
@@ -285,12 +426,6 @@ export interface MessageResponse {
   kind: string;
   content: string | null;
   created_at: string;
-}
-
-export interface ProfessionalBlockCreateRequest {
-  starts_at: string;
-  ends_at: string;
-  reason?: string | null;
 }
 
 export interface ProfessionalBlockResponse {
@@ -348,6 +483,19 @@ export interface ProfessionalUpdateRequest {
   service_ids?: string[] | null;
 }
 
+export interface QuickBlockCreateRequest {
+  professional_id: string;
+  starts_at: string;
+  ends_at: string;
+  reason?: string | null;
+}
+
+export interface RefreshResponse {
+  user: AuthUserResponse;
+  access_token: string;
+  token_type?: string;
+}
+
 export interface ServiceCreateRequest {
   /**
      * @minLength 2
@@ -390,61 +538,6 @@ export interface ServiceUpdateRequest {
   is_active?: boolean | null;
 }
 
-export interface TenantResponse {
-  id: string;
-  name: string;
-  slug: string;
-  business_type: string;
-  phone: string | null;
-  address: string | null;
-  timezone: string;
-  slot_step_minutes: number;
-  min_cancellation_hours: number;
-  reminder_offsets_minutes: number[];
-  is_active: boolean;
-  created_at: string;
-}
-
-export interface UserResponse {
-  id: string;
-  tenant_id: string;
-  email: string;
-  name: string;
-  role: string;
-  is_active: boolean;
-  created_at: string;
-}
-
-export interface TenantBootstrapResponse {
-  tenant: TenantResponse;
-  owner: UserResponse;
-  access_token: string;
-  token_type?: string;
-}
-
-export type TenantChannelCreateRequestChannelType = typeof TenantChannelCreateRequestChannelType[keyof typeof TenantChannelCreateRequestChannelType];
-
-
-export const TenantChannelCreateRequestChannelType = {
-  whatsapp: 'whatsapp',
-  instagram: 'instagram',
-  google_business: 'google_business',
-} as const;
-
-export interface TenantChannelCreateRequest {
-  channel_type?: TenantChannelCreateRequestChannelType;
-  /**
-     * @minLength 1
-     * @maxLength 128
-     */
-  external_account_id: string;
-  display_name?: string | null;
-  access_token?: string | null;
-  flows_private_key_pem?: string | null;
-  flows_private_key_passphrase?: string | null;
-  whatsapp_flow_id?: string | null;
-}
-
 export interface TenantChannelResponse {
   id: string;
   tenant_id: string;
@@ -457,8 +550,17 @@ export interface TenantChannelResponse {
   created_at: string;
 }
 
+export type TenantCreateRequestPlan = typeof TenantCreateRequestPlan[keyof typeof TenantCreateRequestPlan];
+
+
+export const TenantCreateRequestPlan = {
+  starter: 'starter',
+  pro: 'pro',
+  enterprise: 'enterprise',
+} as const;
+
 /**
- * Bootstrap payload creating a new tenant together with its initial owner user.
+ * Payload creating a new tenant together with its initial owner user.
  */
 export interface TenantCreateRequest {
   /**
@@ -474,6 +576,13 @@ export interface TenantCreateRequest {
   slug: string;
   /** @maxLength 60 */
   business_type?: string;
+  plan?: TenantCreateRequestPlan;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  max_professionals?: number;
+  max_monthly_appointments?: number | null;
   phone?: string | null;
   address?: string | null;
   timezone?: string;
@@ -492,7 +601,7 @@ export interface TenantCreateRequest {
      * @minLength 2
      * @maxLength 160
      */
-  owner_name: string;
+  owner_full_name: string;
   /**
      * @minLength 5
      * @maxLength 255
@@ -505,6 +614,24 @@ export interface TenantCreateRequest {
   owner_password: string;
 }
 
+export interface TenantResponse {
+  id: string;
+  name: string;
+  slug: string;
+  business_type: string;
+  plan: string;
+  max_professionals: number;
+  max_monthly_appointments: number | null;
+  phone: string | null;
+  address: string | null;
+  timezone: string;
+  slot_step_minutes: number;
+  min_cancellation_hours: number;
+  reminder_offsets_minutes: number[];
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface TenantUpdateRequest {
   name?: string | null;
   business_type?: string | null;
@@ -514,14 +641,6 @@ export interface TenantUpdateRequest {
   slot_step_minutes?: number | null;
   min_cancellation_hours?: number | null;
   reminder_offsets_minutes?: number[] | null;
-}
-
-export interface TokenResponse {
-  access_token: string;
-  token_type?: string;
-  tenant_id: string;
-  user_id: string;
-  role: string;
 }
 
 export type UserCreateRequestRole = typeof UserCreateRequestRole[keyof typeof UserCreateRequestRole];
@@ -542,7 +661,7 @@ export interface UserCreateRequest {
      * @minLength 2
      * @maxLength 160
      */
-  name: string;
+  full_name: string;
   /**
      * @minLength 8
      * @maxLength 128
@@ -551,32 +670,40 @@ export interface UserCreateRequest {
   role?: UserCreateRequestRole;
 }
 
-export type ListServicesApiV1CatalogServicesGetParams = {
+export type ListAdminTenantsApiV1AdminTenantsGetParams = {
+  search?: string | null;
+  is_active?: boolean | null;
+  plan?: string | null;
+};
+
+export type ListServicesApiV1AppServicesGetParams = {
   active_only?: boolean;
 };
 
-export type ListProfessionalsApiV1CatalogProfessionalsGetParams = {
+export type ListProfessionalsApiV1AppProfessionalsGetParams = {
   active_only?: boolean;
 };
 
-export type ListProfessionalBlocksApiV1CatalogProfessionalsProfessionalIdBlocksGetParams = {
-  window_start: string;
-  window_end: string;
-};
-
-export type ListFaqsApiV1CatalogFaqsGetParams = {
+export type ListFaqsApiV1AppFaqsGetParams = {
   active_only?: boolean;
 };
 
-export type ListAppointmentsApiV1SchedulingAppointmentsGetParams = {
+export type ListAppointmentsApiV1AppAppointmentsGetParams = {
+  date?: string | null;
+  professional_id?: string | null;
   customer_id?: string | null;
   status?: string | null;
   from_dt?: string | null;
   to_dt?: string | null;
 };
 
-export type ListConversationsApiV1ConversationsGetParams = {
-  status?: string | null;
+export type ListBlocksApiV1AppBlocksGetParams = {
+  date?: string | null;
+  professional_id?: string | null;
+};
+
+export type ListHandoffsApiV1AppHandoffsGetParams = {
+  include_all?: boolean;
   /**
    * @minimum 1
    * @maximum 200
@@ -584,7 +711,7 @@ export type ListConversationsApiV1ConversationsGetParams = {
   limit?: number;
 };
 
-export type ListConversationMessagesApiV1ConversationsConversationIdMessagesGetParams = {
+export type ListHandoffMessagesApiV1AppHandoffsConversationIdMessagesGetParams = {
   /**
    * @minimum 1
    * @maximum 200

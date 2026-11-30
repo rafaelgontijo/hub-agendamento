@@ -1,25 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { ensureCurrentUser, homeRouteForRole } from "@/lib/auth";
 
 export const Route = createFileRoute("/")({
-  component: DashboardPage,
+  beforeLoad: async ({ context }) => {
+    const user = await ensureCurrentUser(context.queryClient);
+    if (!user) {
+      throw redirect({ to: "/login" });
+    }
+    throw redirect({ to: homeRouteForRole(user.role) });
+  },
+  component: () => null,
 });
-
-function DashboardPage() {
-  return (
-    <main className="mx-auto max-w-md p-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Painel de Agenda</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            Frontend pronto com TanStack Router, TanStack Query, shadcn/ui e OpenAPI.
-          </p>
-          <Button className="w-full">Novo bloqueio de horário</Button>
-        </CardContent>
-      </Card>
-    </main>
-  );
-}
