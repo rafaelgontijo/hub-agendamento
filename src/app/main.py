@@ -2,15 +2,26 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import FastAPI, Response, status
+from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import ORJSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
 from app.config import Settings, get_settings
+from app.modules.catalog.router import catalog_router
+from app.modules.scheduling.router import scheduling_router
+from app.modules.tenants.router import auth_router, tenants_router
 from app.shared.broker import broker
 from app.shared.db import DbSession, create_db_engine, create_session_factory
 from app.shared.http_client import create_http_client
+from app.shared.models import (
+    BusinessRuleError,
+    ConflictError,
+    DomainError,
+    ForbiddenError,
+    NotFoundError,
+    UnauthorizedError,
+)
 from app.shared.redis import RedisClient, create_redis_client
 
 
@@ -58,6 +69,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         await db_engine.dispose()
 
 
+def _domain_error_status(exc: DomainError) -> int:
+    if isinstance(exc, NotFoundError):
+        return status.HTTP_404_NOT_FOUND
+    if isinstance(exc, ConflictError):
+        return status.HTTP_409_CONFLICT
+    if isinstance(exc, UnauthorizedError):
+        return status.HTTP_401_UNAUTHORIZED
+    if isinstance(exc, ForbiddenError):
+        return status.HTTP_403_FORBIDDEN
+    if isinstance(exc, BusinessRuleError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
+    return status.HTTP_400_BAD_REQUEST
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     resolved_settings = settings or get_settings()
@@ -70,6 +95,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     fastapi_app.state.settings = resolved_settings
+
+    @fastapi_app.exception_handler(DomainError)
+    async def domain_error_handler(_request: Request, exc: DomainError) -> ORJSONResponse:
+        return ORJSONResponse(
+            status_code=_domain_error_status(exc),
+            content={"detail": exc.message, "code": exc.code},
+        )
 
     @fastapi_app.get(
         "/health",
@@ -106,6 +138,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             status=overall,
             services=HealthServices(postgres=postgres_status, redis=redis_status),
         )
+
+    fastapi_app.include_router(auth_router, prefix="/api/v1")
+    fastapi_app.include_router(tenants_router, prefix="/api/v1")
+    fastapi_app.include_router(catalog_router, prefix="/api/v1")
+    fastapi_app.include_router(scheduling_router, prefix="/api/v1")
 
     return fastapi_app
 

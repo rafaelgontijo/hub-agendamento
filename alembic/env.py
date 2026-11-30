@@ -7,6 +7,9 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.config import get_settings
+from app.modules.catalog.domain import models as _catalog_models  # noqa: F401
+from app.modules.scheduling.domain import models as _scheduling_models  # noqa: F401
+from app.modules.tenants.domain import models as _tenants_models  # noqa: F401
 from app.shared.db import Base
 
 # this is the Alembic Config object, which provides
@@ -22,7 +25,6 @@ settings = get_settings()
 config.set_main_option("sqlalchemy.url", settings.database_url)
 
 # Target metadata for autogenerate support.
-# Module ORM models will be imported here as they are introduced in Phase 2+.
 target_metadata = Base.metadata
 
 
