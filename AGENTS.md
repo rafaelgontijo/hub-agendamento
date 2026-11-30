@@ -7,7 +7,7 @@ SaaS multi-tenant para pequenos comércios de atendimento agendado (barbearias, 
 
 ## Stack Obrigatória
 - **Runtime:** Python 3.14+ gerenciado com `uv`
-- **API:** FastAPI + Pydantic v2 + `orjson` (`default_response_class=ORJSONResponse`)
+- **API:** FastAPI + Pydantic v2 (serialização JSON nativa do Pydantic) + `orjson` para Taskiq/Redis/payloads
 - **Banco:** PostgreSQL (`pgvector` + `btree_gist`) + SQLAlchemy 2.0 async (`asyncpg`) + Alembic async (**NÃO usar SQLModel**)
 - **Filas & Cache:** Redis (`redis.asyncio`) + Taskiq (`RedisStreamBroker` + `ORJSONSerializer` + `taskiq-fastapi`)
 - **HTTP & IA:** `httpx2` (async) + `pydantic-ai`

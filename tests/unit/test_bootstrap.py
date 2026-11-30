@@ -4,7 +4,8 @@ from unittest.mock import AsyncMock
 import httpx2
 import pytest
 from fastapi import FastAPI
-from fastapi.responses import ORJSONResponse
+from fastapi.datastructures import DefaultPlaceholder
+from fastapi.responses import JSONResponse
 from taskiq import InMemoryBroker
 from taskiq.serializers import ORJSONSerializer
 from taskiq_redis import RedisStreamBroker
@@ -33,8 +34,10 @@ def test_create_broker_selects_backend_by_env() -> None:
     assert isinstance(prod_broker.serializer, ORJSONSerializer)
 
 
-def test_app_uses_orjson_default_response_class(app: FastAPI) -> None:
-    assert app.router.default_response_class is ORJSONResponse
+def test_app_uses_native_json_response_class(app: FastAPI) -> None:
+    default_cls = app.router.default_response_class
+    assert isinstance(default_cls, DefaultPlaceholder)
+    assert default_cls.value is JSONResponse
 
 
 async def test_lifespan_initializes_shared_state(app: FastAPI) -> None:

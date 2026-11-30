@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, Request, Response, status
-from fastapi.responses import ORJSONResponse
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
@@ -104,14 +104,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="Hub Digital & Chatbot de Agendamento",
         version="0.1.0",
         debug=resolved_settings.app_debug,
-        default_response_class=ORJSONResponse,
         lifespan=lifespan,
     )
     fastapi_app.state.settings = resolved_settings
 
     @fastapi_app.exception_handler(DomainError)
-    async def domain_error_handler(_request: Request, exc: DomainError) -> ORJSONResponse:
-        return ORJSONResponse(
+    async def domain_error_handler(_request: Request, exc: DomainError) -> JSONResponse:
+        return JSONResponse(
             status_code=_domain_error_status(exc),
             content={"detail": exc.message, "code": exc.code},
         )
