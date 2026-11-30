@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.config import get_settings
 from app.modules.catalog.domain import models as _catalog_models  # noqa: F401
+from app.modules.conversation import models as _conversation_models  # noqa: F401
 from app.modules.scheduling.domain import models as _scheduling_models  # noqa: F401
 from app.modules.tenants.domain import models as _tenants_models  # noqa: F401
 from app.shared.db import Base

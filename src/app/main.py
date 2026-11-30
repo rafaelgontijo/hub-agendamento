@@ -13,6 +13,7 @@ from app.channels.whatsapp.client import WhatsAppCloudClient
 from app.channels.whatsapp.router import whatsapp_router
 from app.config import Settings, get_settings
 from app.modules.catalog.router import catalog_router
+from app.modules.conversation.router import conversation_router
 from app.modules.scheduling.router import scheduling_router
 from app.modules.tenants.router import auth_router, tenants_router
 from app.shared.broker import broker
@@ -155,6 +156,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     fastapi_app.include_router(tenants_router, prefix="/api/v1")
     fastapi_app.include_router(catalog_router, prefix="/api/v1")
     fastapi_app.include_router(scheduling_router, prefix="/api/v1")
+    fastapi_app.include_router(conversation_router, prefix="/api/v1")
     fastapi_app.include_router(whatsapp_router)
 
     return fastapi_app

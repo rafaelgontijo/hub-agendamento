@@ -8,6 +8,7 @@ from pwdlib import PasswordHash
 
 from app.config import Settings
 from app.shared.models import BusinessRuleError, UnauthorizedError
+from app.shared.schemas import ChannelCredentials, ChannelKind
 
 _password_hash = PasswordHash.recommended()
 
@@ -93,3 +94,30 @@ def decrypt_secret(ciphertext: str, key: str) -> str:
         return fernet.decrypt(ciphertext.encode("utf-8")).decode("utf-8")
     except (InvalidToken, ValueError) as exc:
         raise BusinessRuleError("Unable to decrypt stored channel secret") from exc
+
+
+def resolve_channel_credentials(
+    *,
+    channel_type: ChannelKind,
+    external_account_id: str,
+    access_token_encrypted: str | None,
+    whatsapp_flow_id: str | None,
+    settings: Settings,
+) -> ChannelCredentials:
+    """Resolve outbound channel credentials (per-tenant encrypted or global fallback)."""
+    if access_token_encrypted and settings.channel_encryption_key is not None:
+        token = decrypt_secret(
+            access_token_encrypted,
+            settings.channel_encryption_key.get_secret_value(),
+        )
+    elif channel_type == "whatsapp":
+        token = settings.whatsapp_access_token.get_secret_value()
+    else:
+        token = ""
+
+    return ChannelCredentials(
+        channel_type=channel_type,
+        external_account_id=external_account_id,
+        access_token=token,
+        whatsapp_flow_id=whatsapp_flow_id,
+    )
