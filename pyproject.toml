@@ -55,6 +55,9 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC"]
 
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["taskiq.TaskiqDepends"]
+
 [tool.pyrefly]
 project-includes = ["src", "tests"]
 python-version = "3.14"

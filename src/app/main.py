@@ -7,6 +7,10 @@ from fastapi.responses import ORJSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from app.channels.base import ChannelRegistry
+from app.channels.whatsapp.adapter import WhatsAppChannelAdapter
+from app.channels.whatsapp.client import WhatsAppCloudClient
+from app.channels.whatsapp.router import whatsapp_router
 from app.config import Settings, get_settings
 from app.modules.catalog.router import catalog_router
 from app.modules.scheduling.router import scheduling_router
@@ -54,6 +58,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     app.state.session_factory = session_factory
     app.state.redis = redis_client
     app.state.http_client = http_client
+
+    registry = ChannelRegistry()
+    whatsapp_client = WhatsAppCloudClient(
+        http_client,
+        graph_base_url=settings.whatsapp_graph_base_url,
+    )
+    registry.register(WhatsAppChannelAdapter(whatsapp_client))
+    app.state.channel_registry = registry
 
     should_manage_broker = not broker.is_worker_process and not settings.is_testing
     if should_manage_broker:
@@ -143,6 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     fastapi_app.include_router(tenants_router, prefix="/api/v1")
     fastapi_app.include_router(catalog_router, prefix="/api/v1")
     fastapi_app.include_router(scheduling_router, prefix="/api/v1")
+    fastapi_app.include_router(whatsapp_router)
 
     return fastapi_app
 
