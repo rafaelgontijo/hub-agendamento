@@ -187,5 +187,5 @@ async def test_suspended_tenant_blocked_and_super_admin_seed_idempotent(
             assert admin_login.json()["user"]["tenant_id"] is None
 
             # Tenant-scoped route rejects super_admin (403)
-            tenant_only = await client.get("/api/v1/tenants/me")
+            tenant_only = await client.get("/api/v1/app/tenant")
             assert tenant_only.status_code == 403

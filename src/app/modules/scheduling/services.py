@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,11 +14,13 @@ from app.modules.catalog.domain.models import Service
 from app.modules.scheduling.adapters.sqlalchemy_repo import SqlAlchemySchedulingRepository
 from app.modules.scheduling.domain.models import Appointment, AppointmentItem, Reminder
 from app.modules.scheduling.domain.schemas import (
+    AppAppointmentCreateRequest,
     AppointmentCancelRequest,
     AppointmentCreateRequest,
     AppointmentItemResponse,
     AppointmentRescheduleRequest,
     AppointmentResponse,
+    AppointmentStatusUpdateRequest,
     AssignedSlotResponse,
     AvailabilityQueryRequest,
     AvailableSlotResponse,
@@ -37,7 +40,7 @@ from app.modules.tenants.adapters.sqlalchemy_repo import (
     SqlAlchemyCustomerRepository,
     SqlAlchemyTenantRepository,
 )
-from app.modules.tenants.domain.models import Tenant
+from app.modules.tenants.domain.models import Customer, Tenant
 from app.shared.models import BusinessRuleError, NotFoundError, SlotConflictError
 
 
@@ -50,7 +53,13 @@ def _is_exclusion_violation(exc: IntegrityError) -> bool:
     return "excl_appointment_items_no_overlap" in str(exc)
 
 
-def _to_appointment_response(appointment: Appointment) -> AppointmentResponse:
+def _to_appointment_response(
+    appointment: Appointment,
+    *,
+    customer_map: dict[uuid.UUID, Customer] | None = None,
+    service_names: dict[uuid.UUID, str] | None = None,
+    professional_names: dict[uuid.UUID, str] | None = None,
+) -> AppointmentResponse:
     items: list[AppointmentItemResponse] = []
     for item in appointment.items:
         lower = item.time_slot.lower
@@ -60,7 +69,11 @@ def _to_appointment_response(appointment: Appointment) -> AppointmentResponse:
             AppointmentItemResponse(
                 id=item.id,
                 service_id=item.service_id,
+                service_name=service_names.get(item.service_id) if service_names else None,
                 professional_id=item.professional_id,
+                professional_name=(
+                    professional_names.get(item.professional_id) if professional_names else None
+                ),
                 sequence_order=item.sequence_order,
                 price_cents=item.price_cents,
                 duration_minutes=item.duration_minutes,
@@ -70,10 +83,13 @@ def _to_appointment_response(appointment: Appointment) -> AppointmentResponse:
                 status=item.status,
             )
         )
+    customer = customer_map.get(appointment.customer_id) if customer_map else None
     return AppointmentResponse(
         id=appointment.id,
         tenant_id=appointment.tenant_id,
         customer_id=appointment.customer_id,
+        customer_name=customer.name if customer else None,
+        customer_phone=customer.phone if customer else None,
         status=appointment.status,
         starts_at=appointment.starts_at,
         ends_at=appointment.ends_at,
@@ -99,6 +115,50 @@ class SchedulingService:
         if tenant is None or not tenant.is_active:
             raise NotFoundError("Tenant not found")
         return tenant
+
+    async def _assert_monthly_quota(self, tenant: Tenant, *, now: datetime) -> None:
+        if tenant.max_monthly_appointments is None:
+            return
+        month_start = now.astimezone(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        count = (
+            await self._session.scalar(
+                select(func.count(Appointment.id)).where(
+                    Appointment.tenant_id == tenant.id,
+                    Appointment.created_at >= month_start,
+                    Appointment.status != "cancelled",
+                )
+            )
+            or 0
+        )
+        if count >= tenant.max_monthly_appointments:
+            raise BusinessRuleError(
+                "Plan limit reached: maximum "
+                f"{tenant.max_monthly_appointments} monthly appointments"
+            )
+
+    async def _enrich_appointments(
+        self,
+        tenant_id: uuid.UUID,
+        appointments: Sequence[Appointment],
+    ) -> list[AppointmentResponse]:
+        if not appointments:
+            return []
+        customers = await self._customers.list_by_tenant(tenant_id)
+        services = await self._catalog.list_services(tenant_id, active_only=False)
+        professionals = await self._catalog.list_professionals(tenant_id, active_only=False)
+
+        customer_map = {c.id: c for c in customers}
+        service_names = {s.id: s.name for s in services}
+        professional_names = {p.id: p.name for p in professionals}
+        return [
+            _to_appointment_response(
+                a,
+                customer_map=customer_map,
+                service_names=service_names,
+                professional_names=professional_names,
+            )
+            for a in appointments
+        ]
 
     async def _resolve_requested_specs(
         self,
@@ -372,6 +432,7 @@ class SchedulingService:
             raise NotFoundError("Customer not found")
 
         resolved_now = now or datetime.now(tz=UTC)
+        await self._assert_monthly_quota(tenant, now=resolved_now)
         try:
             appointment = await self._book_within_transaction(
                 tenant=tenant,
@@ -391,7 +452,38 @@ class SchedulingService:
 
         loaded = await self._scheduling.get_appointment(tenant_id, appointment.id)
         assert loaded is not None
-        return _to_appointment_response(loaded)
+        enriched = await self._enrich_appointments(tenant_id, [loaded])
+        return enriched[0]
+
+    async def create_walkin_appointment(
+        self,
+        tenant_id: uuid.UUID,
+        payload: AppAppointmentCreateRequest,
+        *,
+        now: datetime | None = None,
+    ) -> AppointmentResponse:
+        """Create a manual walk-in appointment, auto-creating the customer when given phone/name."""
+        if payload.customer_id is not None:
+            customer_id = payload.customer_id
+        else:
+            assert payload.customer_phone is not None
+            customer = await self._customers.get_or_create(
+                tenant_id,
+                phone=payload.customer_phone.strip(),
+                name=payload.customer_name.strip() if payload.customer_name else None,
+            )
+            customer_id = customer.id
+
+        return await self.create_appointment(
+            tenant_id,
+            AppointmentCreateRequest(
+                customer_id=customer_id,
+                starts_at=payload.starts_at,
+                items=payload.items,
+                notes=payload.notes,
+            ),
+            now=now,
+        )
 
     def _assert_cancellation_policy(
         self,
@@ -435,7 +527,8 @@ class SchedulingService:
         if appointment is None:
             raise NotFoundError("Appointment not found")
         if appointment.status == "cancelled":
-            return _to_appointment_response(appointment)
+            enriched = await self._enrich_appointments(tenant_id, [appointment])
+            return enriched[0]
         if appointment.status in {"completed", "no_show"}:
             raise BusinessRuleError("Completed or no-show appointments cannot be cancelled")
 
@@ -448,7 +541,8 @@ class SchedulingService:
 
         loaded = await self._scheduling.get_appointment(tenant_id, appointment.id)
         assert loaded is not None
-        return _to_appointment_response(loaded)
+        enriched = await self._enrich_appointments(tenant_id, [loaded])
+        return enriched[0]
 
     async def confirm_appointment(
         self,
@@ -471,7 +565,42 @@ class SchedulingService:
 
         loaded = await self._scheduling.get_appointment(tenant_id, appointment.id)
         assert loaded is not None
-        return _to_appointment_response(loaded)
+        enriched = await self._enrich_appointments(tenant_id, [loaded])
+        return enriched[0]
+
+    async def update_appointment_status(
+        self,
+        tenant_id: uuid.UUID,
+        appointment_id: uuid.UUID,
+        payload: AppointmentStatusUpdateRequest,
+    ) -> AppointmentResponse:
+        """Staff/owner status update (confirm, complete, cancel, no_show) syncing items."""
+        appointment = await self._scheduling.get_appointment(
+            tenant_id,
+            appointment_id,
+            for_update=True,
+        )
+        if appointment is None:
+            raise NotFoundError("Appointment not found")
+
+        if payload.status == "cancelled":
+            self._mark_cancelled(appointment, payload.reason)
+        else:
+            if appointment.status == "cancelled":
+                raise BusinessRuleError("Cancelled appointments cannot be reactivated directly")
+            appointment.status = payload.status
+            for item in appointment.items:
+                item.status = payload.status
+            if payload.status in {"completed", "no_show"}:
+                for reminder in appointment.reminders:
+                    if reminder.status == "pending":
+                        reminder.status = "cancelled"
+
+        await self._session.commit()
+        loaded = await self._scheduling.get_appointment(tenant_id, appointment.id)
+        assert loaded is not None
+        enriched = await self._enrich_appointments(tenant_id, [loaded])
+        return enriched[0]
 
     async def reschedule_appointment(
         self,
@@ -529,22 +658,39 @@ class SchedulingService:
 
         loaded = await self._scheduling.get_appointment(tenant_id, replacement.id)
         assert loaded is not None
-        return _to_appointment_response(loaded)
+        enriched = await self._enrich_appointments(tenant_id, [loaded])
+        return enriched[0]
 
     async def list_appointments(
         self,
         tenant_id: uuid.UUID,
         *,
+        target_date: date | None = None,
+        professional_id: uuid.UUID | None = None,
         customer_id: uuid.UUID | None = None,
         status: str | None = None,
         from_dt: datetime | None = None,
         to_dt: datetime | None = None,
     ) -> list[AppointmentResponse]:
+        resolved_from = from_dt
+        resolved_to = to_dt
+        if target_date is not None:
+            tenant = await self._get_tenant(tenant_id)
+            tz = ZoneInfo(tenant.timezone)
+            resolved_from = datetime.combine(target_date, time.min, tzinfo=tz)
+            resolved_to = resolved_from + timedelta(days=1) - timedelta(microseconds=1)
+
         appointments = await self._scheduling.list_appointments(
             tenant_id,
             customer_id=customer_id,
             status=status,
-            from_dt=from_dt,
-            to_dt=to_dt,
+            from_dt=resolved_from,
+            to_dt=resolved_to,
         )
-        return [_to_appointment_response(a) for a in appointments]
+        if professional_id is not None:
+            appointments = [
+                a
+                for a in appointments
+                if any(item.professional_id == professional_id for item in a.items)
+            ]
+        return await self._enrich_appointments(tenant_id, appointments)

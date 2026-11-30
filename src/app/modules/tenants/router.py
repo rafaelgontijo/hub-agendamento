@@ -11,18 +11,16 @@ from app.modules.tenants.domain.schemas import (
     CustomerResponse,
     HolidayCreateRequest,
     HolidayResponse,
-    TenantChannelCreateRequest,
-    TenantChannelResponse,
     TenantResponse,
     TenantUpdateRequest,
 )
 from app.modules.tenants.services import TenantService
 from app.shared.db import DbSession
 
-tenants_router = APIRouter(prefix="/tenants", tags=["tenants"])
+tenants_router = APIRouter(prefix="/app", tags=["app-settings"])
 
 
-@tenants_router.get("/me", response_model=TenantResponse)
+@tenants_router.get("/tenant", response_model=TenantResponse)
 async def get_my_tenant(
     tenant_id: CurrentTenantId,
     request: Request,
@@ -33,7 +31,7 @@ async def get_my_tenant(
     return TenantResponse.model_validate(tenant)
 
 
-@tenants_router.patch("/me", response_model=TenantResponse)
+@tenants_router.patch("/tenant", response_model=TenantResponse)
 async def update_my_tenant(
     payload: TenantUpdateRequest,
     owner: OwnerUser,
@@ -76,48 +74,6 @@ async def create_tenant_user(
     service = TenantService(db, request.app.state.settings)
     user = await service.create_user(tenant_id, payload)
     return UserResponse.model_validate(user)
-
-
-@tenants_router.get("/channels", response_model=list[TenantChannelResponse])
-async def list_tenant_channels(
-    owner: OwnerUser,
-    tenant_id: CurrentTenantId,
-    request: Request,
-    db: DbSession,
-) -> list[TenantChannelResponse]:
-    _ = owner
-    service = TenantService(db, request.app.state.settings)
-    return await service.list_channels(tenant_id)
-
-
-@tenants_router.post(
-    "/channels",
-    response_model=TenantChannelResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def create_tenant_channel(
-    payload: TenantChannelCreateRequest,
-    owner: OwnerUser,
-    tenant_id: CurrentTenantId,
-    request: Request,
-    db: DbSession,
-) -> TenantChannelResponse:
-    _ = owner
-    service = TenantService(db, request.app.state.settings)
-    return await service.create_channel(tenant_id, payload)
-
-
-@tenants_router.delete("/channels/{channel_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_tenant_channel(
-    channel_id: uuid.UUID,
-    owner: OwnerUser,
-    tenant_id: CurrentTenantId,
-    request: Request,
-    db: DbSession,
-) -> None:
-    _ = owner
-    service = TenantService(db, request.app.state.settings)
-    await service.delete_channel(tenant_id, channel_id)
 
 
 @tenants_router.get("/business-hours", response_model=list[BusinessHourResponse])

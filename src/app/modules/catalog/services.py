@@ -23,6 +23,7 @@ from app.modules.catalog.domain.schemas import (
     ServiceCreateRequest,
     ServiceUpdateRequest,
 )
+from app.modules.tenants.adapters.sqlalchemy_repo import SqlAlchemyTenantRepository
 from app.shared.models import BusinessRuleError, NotFoundError
 
 
@@ -113,6 +114,13 @@ class CatalogService:
         tenant_id: uuid.UUID,
         payload: ProfessionalCreateRequest,
     ) -> ProfessionalResponse:
+        tenant = await SqlAlchemyTenantRepository(self._session).get_by_id(tenant_id)
+        if tenant is not None:
+            active_pros = await self._repo.list_professionals(tenant_id, active_only=True)
+            if len(active_pros) >= tenant.max_professionals:
+                raise BusinessRuleError(
+                    f"Plan limit reached: maximum {tenant.max_professionals} active professionals"
+                )
         await self._validate_tenant_services(tenant_id, payload.service_ids)
         professional = Professional(
             tenant_id=tenant_id,
@@ -239,6 +247,26 @@ class CatalogService:
         return await self._repo.list_professional_blocks(
             tenant_id,
             [professional_id],
+            window_start=window_start,
+            window_end=window_end,
+        )
+
+    async def list_tenant_blocks(
+        self,
+        tenant_id: uuid.UUID,
+        *,
+        window_start: datetime,
+        window_end: datetime,
+        professional_id: uuid.UUID | None = None,
+    ) -> Sequence[ProfessionalBlock]:
+        if professional_id is not None:
+            prof_ids = [professional_id]
+        else:
+            pros = await self._repo.list_professionals(tenant_id, active_only=False)
+            prof_ids = [p.id for p in pros]
+        return await self._repo.list_professional_blocks(
+            tenant_id,
+            prof_ids,
             window_start=window_start,
             window_end=window_end,
         )

@@ -339,7 +339,7 @@ async def test_api_auth_rbac_and_multi_tenant_isolation(
             # Create a staff user in Tenant A and verify RBAC blocks owner-only service creation
             staff_email = f"staff-a-{uuid.uuid4().hex[:6]}@example.com"
             create_staff = await client.post(
-                "/api/v1/tenants/users",
+                "/api/v1/app/users",
                 headers=headers_a,
                 json={
                     "email": staff_email,
@@ -359,7 +359,7 @@ async def test_api_auth_rbac_and_multi_tenant_isolation(
             client.cookies.clear()
 
             forbidden_resp = await client.post(
-                "/api/v1/catalog/services",
+                "/api/v1/app/services",
                 headers=staff_headers,
                 json={"name": "Corte", "price_cents": 4000, "duration_minutes": 30},
             )
@@ -367,7 +367,7 @@ async def test_api_auth_rbac_and_multi_tenant_isolation(
 
             # Owner A creates a service
             svc_resp = await client.post(
-                "/api/v1/catalog/services",
+                "/api/v1/app/services",
                 headers=headers_a,
                 json={"name": "Corte Feminino", "price_cents": 8000, "duration_minutes": 45},
             )
@@ -383,13 +383,13 @@ async def test_api_auth_rbac_and_multi_tenant_isolation(
             headers_b = {"Authorization": f"Bearer {login_b.json()['access_token']}"}
             client.cookies.clear()
 
-            list_b = await client.get("/api/v1/catalog/services", headers=headers_b)
+            list_b = await client.get("/api/v1/app/services", headers=headers_b)
             assert list_b.status_code == 200
             assert list_b.json() == []
 
             # Tenant B cannot update Tenant A's service
             patch_cross = await client.patch(
-                f"/api/v1/catalog/services/{service_a_id}",
+                f"/api/v1/app/services/{service_a_id}",
                 headers=headers_b,
                 json={"price_cents": 100},
             )

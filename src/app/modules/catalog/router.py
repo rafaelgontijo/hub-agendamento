@@ -1,5 +1,4 @@
 import uuid
-from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
@@ -9,8 +8,6 @@ from app.modules.catalog.domain.schemas import (
     FaqCreateRequest,
     FaqResponse,
     FaqUpdateRequest,
-    ProfessionalBlockCreateRequest,
-    ProfessionalBlockResponse,
     ProfessionalCreateRequest,
     ProfessionalResponse,
     ProfessionalScheduleInput,
@@ -23,7 +20,7 @@ from app.modules.catalog.domain.schemas import (
 from app.modules.catalog.services import CatalogService
 from app.shared.db import DbSession
 
-catalog_router = APIRouter(prefix="/catalog", tags=["catalog"])
+catalog_router = APIRouter(prefix="/app", tags=["app-catalog"])
 
 
 @catalog_router.get("/services", response_model=list[ServiceResponse])
@@ -32,10 +29,7 @@ async def list_services(
     db: DbSession,
     active_only: Annotated[bool, Query()] = False,
 ) -> list[ServiceResponse]:
-    services = await CatalogService(db).list_services(
-        tenant_id,
-        active_only=active_only,
-    )
+    services = await CatalogService(db).list_services(tenant_id, active_only=active_only)
     return [ServiceResponse.model_validate(s) for s in services]
 
 
@@ -50,6 +44,7 @@ async def create_service(
     tenant_id: CurrentTenantId,
     db: DbSession,
 ) -> ServiceResponse:
+    _ = owner
     service = await CatalogService(db).create_service(tenant_id, payload)
     return ServiceResponse.model_validate(service)
 
@@ -62,6 +57,7 @@ async def update_service(
     tenant_id: CurrentTenantId,
     db: DbSession,
 ) -> ServiceResponse:
+    _ = owner
     service = await CatalogService(db).update_service(tenant_id, service_id, payload)
     return ServiceResponse.model_validate(service)
 
@@ -72,10 +68,7 @@ async def list_professionals(
     db: DbSession,
     active_only: Annotated[bool, Query()] = False,
 ) -> list[ProfessionalResponse]:
-    return await CatalogService(db).list_professionals(
-        tenant_id,
-        active_only=active_only,
-    )
+    return await CatalogService(db).list_professionals(tenant_id, active_only=active_only)
 
 
 @catalog_router.post(
@@ -89,6 +82,7 @@ async def create_professional(
     tenant_id: CurrentTenantId,
     db: DbSession,
 ) -> ProfessionalResponse:
+    _ = owner
     return await CatalogService(db).create_professional(tenant_id, payload)
 
 
@@ -100,6 +94,7 @@ async def update_professional(
     tenant_id: CurrentTenantId,
     db: DbSession,
 ) -> ProfessionalResponse:
+    _ = owner
     return await CatalogService(db).update_professional(tenant_id, professional_id, payload)
 
 
@@ -112,10 +107,7 @@ async def list_professional_schedules(
     tenant_id: CurrentTenantId,
     db: DbSession,
 ) -> list[ProfessionalScheduleResponse]:
-    schedules = await CatalogService(db).list_professional_schedules(
-        tenant_id,
-        professional_id,
-    )
+    schedules = await CatalogService(db).list_professional_schedules(tenant_id, professional_id)
     return [ProfessionalScheduleResponse.model_validate(s) for s in schedules]
 
 
@@ -130,60 +122,13 @@ async def replace_professional_schedules(
     tenant_id: CurrentTenantId,
     db: DbSession,
 ) -> list[ProfessionalScheduleResponse]:
+    _ = owner
     schedules = await CatalogService(db).replace_professional_schedules(
         tenant_id,
         professional_id,
         payload,
     )
     return [ProfessionalScheduleResponse.model_validate(s) for s in schedules]
-
-
-@catalog_router.get(
-    "/professionals/{professional_id}/blocks",
-    response_model=list[ProfessionalBlockResponse],
-)
-async def list_professional_blocks(
-    professional_id: uuid.UUID,
-    tenant_id: CurrentTenantId,
-    db: DbSession,
-    window_start: Annotated[datetime, Query()],
-    window_end: Annotated[datetime, Query()],
-) -> list[ProfessionalBlockResponse]:
-    blocks = await CatalogService(db).list_professional_blocks(
-        tenant_id,
-        professional_id,
-        window_start=window_start,
-        window_end=window_end,
-    )
-    return [ProfessionalBlockResponse.model_validate(b) for b in blocks]
-
-
-@catalog_router.post(
-    "/professionals/{professional_id}/blocks",
-    response_model=ProfessionalBlockResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def create_professional_block(
-    professional_id: uuid.UUID,
-    payload: ProfessionalBlockCreateRequest,
-    tenant_id: CurrentTenantId,
-    db: DbSession,
-) -> ProfessionalBlockResponse:
-    block = await CatalogService(db).create_professional_block(
-        tenant_id,
-        professional_id,
-        payload,
-    )
-    return ProfessionalBlockResponse.model_validate(block)
-
-
-@catalog_router.delete("/blocks/{block_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_professional_block(
-    block_id: uuid.UUID,
-    tenant_id: CurrentTenantId,
-    db: DbSession,
-) -> None:
-    await CatalogService(db).delete_professional_block(tenant_id, block_id)
 
 
 @catalog_router.get("/faqs", response_model=list[FaqResponse])
@@ -207,6 +152,7 @@ async def create_faq(
     tenant_id: CurrentTenantId,
     db: DbSession,
 ) -> FaqResponse:
+    _ = owner
     faq = await CatalogService(db).create_faq(tenant_id, payload)
     return FaqResponse.model_validate(faq)
 
@@ -219,6 +165,7 @@ async def update_faq(
     tenant_id: CurrentTenantId,
     db: DbSession,
 ) -> FaqResponse:
+    _ = owner
     faq = await CatalogService(db).update_faq(tenant_id, faq_id, payload)
     return FaqResponse.model_validate(faq)
 
@@ -230,4 +177,5 @@ async def delete_faq(
     tenant_id: CurrentTenantId,
     db: DbSession,
 ) -> None:
+    _ = owner
     await CatalogService(db).delete_faq(tenant_id, faq_id)

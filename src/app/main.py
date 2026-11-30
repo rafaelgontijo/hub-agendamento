@@ -17,6 +17,7 @@ from app.modules.auth.router import auth_router
 from app.modules.catalog.router import catalog_router
 from app.modules.conversation.router import conversation_router
 from app.modules.scheduling.router import scheduling_router
+from app.modules.tenants.admin_router import admin_router
 from app.modules.tenants.router import tenants_router
 from app.shared.broker import broker
 from app.shared.db import DbSession, create_db_engine, create_session_factory
@@ -161,6 +162,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     fastapi_app.include_router(auth_router, prefix="/api/v1")
+    fastapi_app.include_router(admin_router, prefix="/api/v1")
     fastapi_app.include_router(tenants_router, prefix="/api/v1")
     fastapi_app.include_router(catalog_router, prefix="/api/v1")
     fastapi_app.include_router(scheduling_router, prefix="/api/v1")
