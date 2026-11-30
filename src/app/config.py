@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     # Application
     app_env: AppEnv = "development"
     app_debug: bool = False
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
 
     # Infrastructure
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/hub_agendamento"
@@ -28,10 +29,19 @@ class Settings(BaseSettings):
     db_max_overflow: int = Field(default=20, ge=0)
     http_timeout_seconds: float = Field(default=30.0, gt=0)
 
-    # Auth (JWT & RBAC)
+    # Auth (JWT & HttpOnly Cookies & RBAC)
     jwt_secret_key: SecretStr = SecretStr("change-me-in-production-with-at-least-32-bytes")
     jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = Field(default=1440, ge=1)
+    jwt_expire_minutes: int = Field(default=15, ge=1)
+    jwt_refresh_expire_days: int = Field(default=7, ge=1)
+    auth_access_cookie_name: str = "hub_access_token"
+    auth_refresh_cookie_name: str = "hub_refresh_token"
+    auth_cookie_secure: bool | None = None
+
+    # Initial Super Admin seed defaults (CLI script)
+    super_admin_email: str = "admin@hubagendamento.local"
+    super_admin_password: SecretStr = SecretStr("Admin@123456")
+    super_admin_name: str = "Super Admin"
 
     # Encryption key (Fernet base64) for per-tenant channel credentials
     channel_encryption_key: SecretStr | None = None
@@ -60,6 +70,12 @@ class Settings(BaseSettings):
     @property
     def is_testing(self) -> bool:
         return self.app_env == "testing"
+
+    @property
+    def use_secure_cookies(self) -> bool:
+        if self.auth_cookie_secure is not None:
+            return self.auth_cookie_secure
+        return self.app_env in {"staging", "production"}
 
     @property
     def whatsapp_graph_base_url(self) -> str:

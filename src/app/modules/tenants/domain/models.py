@@ -17,8 +17,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.shared.db import Base
 from app.shared.models import TenantScopedMixin, TimestampMixin, UUIDPrimaryKeyMixin
 
-UserRole = Literal["owner", "staff"]
 ChannelType = Literal["whatsapp", "instagram", "google_business"]
+TenantPlan = Literal["starter", "pro", "enterprise"]
 
 
 class Tenant(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -31,11 +31,23 @@ class Tenant(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="slot_step_valid",
         ),
         CheckConstraint("min_cancellation_hours >= 0", name="min_cancellation_non_negative"),
+        CheckConstraint(
+            "plan IN ('starter', 'pro', 'enterprise')",
+            name="valid_tenant_plan",
+        ),
+        CheckConstraint("max_professionals > 0", name="max_professionals_positive"),
+        CheckConstraint(
+            "max_monthly_appointments IS NULL OR max_monthly_appointments > 0",
+            name="max_monthly_appointments_positive",
+        ),
     )
 
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     business_type: Mapped[str] = mapped_column(String(60), nullable=False, default="general")
+    plan: Mapped[str] = mapped_column(String(32), nullable=False, default="starter")
+    max_professionals: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    max_monthly_appointments: Mapped[int | None] = mapped_column(Integer, nullable=True)
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="America/Sao_Paulo")
@@ -46,19 +58,6 @@ class Tenant(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=False,
         default=lambda: [1440, 120],
     )
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-
-
-class User(UUIDPrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
-    """Authenticated dashboard/API user with tenant-scoped RBAC."""
-
-    __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role IN ('owner', 'staff')", name="valid_user_role"),)
-
-    email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
-    name: Mapped[str] = mapped_column(String(160), nullable=False)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    role: Mapped[str] = mapped_column(String(20), nullable=False, default="staff")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 

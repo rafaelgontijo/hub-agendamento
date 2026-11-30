@@ -1,6 +1,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 import jwt
 from cryptography.fernet import Fernet, InvalidToken
@@ -12,14 +13,18 @@ from app.shared.schemas import ChannelCredentials, ChannelKind
 
 _password_hash = PasswordHash.recommended()
 
+TokenType = Literal["access", "refresh"]
+
 
 @dataclass(frozen=True, slots=True)
 class TokenClaims:
-    """Validated claims extracted from a JWT access token."""
+    """Validated claims extracted from a JWT access or refresh token."""
 
     user_id: uuid.UUID
-    tenant_id: uuid.UUID
+    tenant_id: uuid.UUID | None
     role: str
+    token_type: TokenType
+    jti: str
     expires_at: datetime
 
 
@@ -39,17 +44,19 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 def create_access_token(
     *,
     user_id: uuid.UUID,
-    tenant_id: uuid.UUID,
+    tenant_id: uuid.UUID | None,
     role: str,
     settings: Settings,
 ) -> str:
-    """Create a signed JWT access token."""
+    """Create a short-lived signed JWT access token."""
     now = datetime.now(tz=UTC)
     expires_at = now + timedelta(minutes=settings.jwt_expire_minutes)
-    payload = {
+    payload: dict[str, str | int | None] = {
         "sub": str(user_id),
-        "tid": str(tenant_id),
+        "tid": str(tenant_id) if tenant_id is not None else None,
         "role": role,
+        "typ": "access",
+        "jti": uuid.uuid7().hex,
         "iat": int(now.timestamp()),
         "exp": int(expires_at.timestamp()),
     }
@@ -60,22 +67,72 @@ def create_access_token(
     )
 
 
-def decode_access_token(token: str, settings: Settings) -> TokenClaims:
-    """Decode and validate a JWT access token."""
+def create_refresh_token(
+    *,
+    user_id: uuid.UUID,
+    tenant_id: uuid.UUID | None,
+    role: str,
+    settings: Settings,
+) -> tuple[str, str, int]:
+    """Create a long-lived signed JWT refresh token returning `(token, jti, ttl_seconds)`."""
+    now = datetime.now(tz=UTC)
+    ttl_seconds = settings.jwt_refresh_expire_days * 86400
+    expires_at = now + timedelta(seconds=ttl_seconds)
+    jti = uuid.uuid7().hex
+    payload: dict[str, str | int | None] = {
+        "sub": str(user_id),
+        "tid": str(tenant_id) if tenant_id is not None else None,
+        "role": role,
+        "typ": "refresh",
+        "jti": jti,
+        "iat": int(now.timestamp()),
+        "exp": int(expires_at.timestamp()),
+    }
+    token = jwt.encode(
+        payload,
+        settings.jwt_secret_key.get_secret_value(),
+        algorithm=settings.jwt_algorithm,
+    )
+    return token, jti, ttl_seconds
+
+
+def decode_token(
+    token: str,
+    settings: Settings,
+    *,
+    expected_type: TokenType = "access",
+) -> TokenClaims:
+    """Decode and validate a JWT access or refresh token."""
     try:
         payload = jwt.decode(
             token,
             settings.jwt_secret_key.get_secret_value(),
             algorithms=[settings.jwt_algorithm],
         )
+        raw_type = str(payload.get("typ", "access"))
+        if raw_type != expected_type:
+            raise UnauthorizedError("Unexpected token type")
+
+        raw_tid = payload.get("tid")
+        tenant_id = uuid.UUID(str(raw_tid)) if raw_tid else None
+
         return TokenClaims(
             user_id=uuid.UUID(str(payload["sub"])),
-            tenant_id=uuid.UUID(str(payload["tid"])),
+            tenant_id=tenant_id,
             role=str(payload["role"]),
+            token_type=expected_type,
+            jti=str(payload.get("jti", "")),
             expires_at=datetime.fromtimestamp(int(payload["exp"]), tz=UTC),
         )
+    except UnauthorizedError:
+        raise
     except (jwt.PyJWTError, KeyError, ValueError) as exc:
-        raise UnauthorizedError("Invalid or expired access token") from exc
+        raise UnauthorizedError("Invalid or expired authentication token") from exc
+
+
+def decode_access_token(token: str, settings: Settings) -> TokenClaims:
+    """Decode and validate a JWT access token."""
+    return decode_token(token, settings, expected_type="access")
 
 
 def encrypt_secret(plaintext: str, key: str) -> str:

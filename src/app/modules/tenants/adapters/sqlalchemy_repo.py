@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import date
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tenants.domain.models import (
@@ -11,7 +11,6 @@ from app.modules.tenants.domain.models import (
     TenantBusinessHour,
     TenantChannel,
     TenantHoliday,
-    User,
 )
 
 
@@ -26,6 +25,25 @@ class SqlAlchemyTenantRepository:
     async def get_by_slug(self, slug: str) -> Tenant | None:
         result = await self._session.execute(select(Tenant).where(Tenant.slug == slug))
         return result.scalar_one_or_none()
+
+    async def list_tenants(
+        self,
+        *,
+        search: str | None = None,
+        is_active: bool | None = None,
+        plan: str | None = None,
+    ) -> Sequence[Tenant]:
+        stmt = select(Tenant)
+        if is_active is not None:
+            stmt = stmt.where(Tenant.is_active.is_(is_active))
+        if plan is not None:
+            stmt = stmt.where(Tenant.plan == plan)
+        if search:
+            pattern = f"%{search.strip()}%"
+            stmt = stmt.where(or_(Tenant.name.ilike(pattern), Tenant.slug.ilike(pattern)))
+        stmt = stmt.order_by(Tenant.created_at.desc())
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
 
     async def create(self, tenant: Tenant) -> Tenant:
         self._session.add(tenant)
@@ -98,31 +116,6 @@ class SqlAlchemyTenantRepository:
         return result.scalar_one_or_none() is not None
 
 
-class SqlAlchemyUserRepository:
-    def __init__(self, session: AsyncSession) -> None:
-        self._session = session
-
-    async def get_by_id(self, tenant_id: uuid.UUID, user_id: uuid.UUID) -> User | None:
-        stmt = select(User).where(User.tenant_id == tenant_id, User.id == user_id)
-        result = await self._session.execute(stmt)
-        return result.scalar_one_or_none()
-
-    async def get_by_email(self, email: str) -> User | None:
-        stmt = select(User).where(User.email == email.lower().strip())
-        result = await self._session.execute(stmt)
-        return result.scalar_one_or_none()
-
-    async def list_by_tenant(self, tenant_id: uuid.UUID) -> Sequence[User]:
-        stmt = select(User).where(User.tenant_id == tenant_id).order_by(User.created_at)
-        result = await self._session.execute(stmt)
-        return list(result.scalars().all())
-
-    async def create(self, user: User) -> User:
-        self._session.add(user)
-        await self._session.flush()
-        return user
-
-
 class SqlAlchemyTenantChannelRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -136,6 +129,18 @@ class SqlAlchemyTenantChannelRepository:
             TenantChannel.channel_type == channel_type,
             TenantChannel.external_account_id == external_account_id,
             TenantChannel.is_active.is_(True),
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def get_by_tenant_and_type(
+        self,
+        tenant_id: uuid.UUID,
+        channel_type: str,
+    ) -> TenantChannel | None:
+        stmt = select(TenantChannel).where(
+            TenantChannel.tenant_id == tenant_id,
+            TenantChannel.channel_type == channel_type,
         )
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()

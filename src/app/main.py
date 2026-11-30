@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, Request, Response, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -12,10 +13,11 @@ from app.channels.whatsapp.adapter import WhatsAppChannelAdapter
 from app.channels.whatsapp.client import WhatsAppCloudClient
 from app.channels.whatsapp.router import whatsapp_router
 from app.config import Settings, get_settings
+from app.modules.auth.router import auth_router
 from app.modules.catalog.router import catalog_router
 from app.modules.conversation.router import conversation_router
 from app.modules.scheduling.router import scheduling_router
-from app.modules.tenants.router import auth_router, tenants_router
+from app.modules.tenants.router import tenants_router
 from app.shared.broker import broker
 from app.shared.db import DbSession, create_db_engine, create_session_factory
 from app.shared.http_client import create_http_client
@@ -107,6 +109,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     fastapi_app.state.settings = resolved_settings
+    fastapi_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     @fastapi_app.exception_handler(DomainError)
     async def domain_error_handler(_request: Request, exc: DomainError) -> JSONResponse:

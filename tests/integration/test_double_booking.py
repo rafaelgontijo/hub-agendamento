@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.config import Settings
 from app.main import create_app
+from app.modules.auth.domain.models import User
 from app.modules.catalog.domain.models import Professional, ProfessionalService, Service
 from app.modules.scheduling.domain.models import Appointment, AppointmentItem, Reminder
 from app.modules.scheduling.domain.schemas import (
@@ -26,6 +27,7 @@ from app.modules.scheduling.services import SchedulingService
 from app.modules.tenants.domain.models import Customer, Tenant, TenantBusinessHour
 from app.shared.db import Base, create_db_engine, create_session_factory
 from app.shared.models import BusinessRuleError, SlotConflictError
+from app.shared.security import hash_password
 
 INTEGRATION_DB_URL = os.getenv(
     "TEST_DATABASE_URL",
@@ -287,31 +289,52 @@ async def test_atomic_reschedule_and_cancellation_policy(
 async def test_api_auth_rbac_and_multi_tenant_isolation(
     pg_engine: AsyncEngine,
 ) -> None:
+    factory = create_session_factory(pg_engine)
+    owner_a_email = f"owner-a-{uuid.uuid4().hex[:6]}@example.com"
+    owner_b_email = f"owner-b-{uuid.uuid4().hex[:6]}@example.com"
+
+    async with factory() as session:
+        tenant_a = Tenant(name="Salão A", slug=f"salao-a-{uuid.uuid4().hex[:6]}")
+        tenant_b = Tenant(name="Salão B", slug=f"salao-b-{uuid.uuid4().hex[:6]}")
+        session.add_all([tenant_a, tenant_b])
+        await session.flush()
+        session.add_all(
+            [
+                User(
+                    tenant_id=tenant_a.id,
+                    email=owner_a_email,
+                    full_name="Owner A",
+                    password_hash=hash_password("password123"),
+                    role="owner",
+                ),
+                User(
+                    tenant_id=tenant_b.id,
+                    email=owner_b_email,
+                    full_name="Owner B",
+                    password_hash=hash_password("password123"),
+                    role="owner",
+                ),
+            ]
+        )
+        await session.commit()
+
     settings = Settings(
         _env_file=None,  # type: ignore[call-arg]
         app_env="testing",
         database_url=INTEGRATION_DB_URL,
+        redis_url="redis://localhost:6379/15",
     )
     fastapi_app = create_app(settings=settings)
     async with fastapi_app.router.lifespan_context(fastapi_app):
         transport = httpx2.ASGITransport(app=fastapi_app)
         async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as client:
-            slug_a = f"salao-a-{uuid.uuid4().hex[:6]}"
-            slug_b = f"salao-b-{uuid.uuid4().hex[:6]}"
-
-            reg_a = await client.post(
-                "/api/v1/auth/register",
-                json={
-                    "name": "Salão A",
-                    "slug": slug_a,
-                    "owner_name": "Owner A",
-                    "owner_email": f"owner-a-{uuid.uuid4().hex[:6]}@example.com",
-                    "owner_password": "password123",
-                },
+            login_a = await client.post(
+                "/api/v1/auth/login",
+                json={"email": owner_a_email, "password": "password123"},
             )
-            assert reg_a.status_code == 201
-            token_a = reg_a.json()["access_token"]
-            headers_a = {"Authorization": f"Bearer {token_a}"}
+            assert login_a.status_code == 200
+            headers_a = {"Authorization": f"Bearer {login_a.json()['access_token']}"}
+            client.cookies.clear()
 
             # Create a staff user in Tenant A and verify RBAC blocks owner-only service creation
             staff_email = f"staff-a-{uuid.uuid4().hex[:6]}@example.com"
@@ -320,7 +343,7 @@ async def test_api_auth_rbac_and_multi_tenant_isolation(
                 headers=headers_a,
                 json={
                     "email": staff_email,
-                    "name": "Staff A",
+                    "full_name": "Staff A",
                     "password": "password123",
                     "role": "staff",
                 },
@@ -333,6 +356,7 @@ async def test_api_auth_rbac_and_multi_tenant_isolation(
             )
             assert login_staff.status_code == 200
             staff_headers = {"Authorization": f"Bearer {login_staff.json()['access_token']}"}
+            client.cookies.clear()
 
             forbidden_resp = await client.post(
                 "/api/v1/catalog/services",
@@ -350,19 +374,14 @@ async def test_api_auth_rbac_and_multi_tenant_isolation(
             assert svc_resp.status_code == 201
             service_a_id = svc_resp.json()["id"]
 
-            # Register Tenant B and verify Tenant B sees zero services from Tenant A
-            reg_b = await client.post(
-                "/api/v1/auth/register",
-                json={
-                    "name": "Salão B",
-                    "slug": slug_b,
-                    "owner_name": "Owner B",
-                    "owner_email": f"owner-b-{uuid.uuid4().hex[:6]}@example.com",
-                    "owner_password": "password123",
-                },
+            # Owner B logs in and verifies Tenant B sees zero services from Tenant A
+            login_b = await client.post(
+                "/api/v1/auth/login",
+                json={"email": owner_b_email, "password": "password123"},
             )
-            assert reg_b.status_code == 201
-            headers_b = {"Authorization": f"Bearer {reg_b.json()['access_token']}"}
+            assert login_b.status_code == 200
+            headers_b = {"Authorization": f"Bearer {login_b.json()['access_token']}"}
+            client.cookies.clear()
 
             list_b = await client.get("/api/v1/catalog/services", headers=headers_b)
             assert list_b.status_code == 200
@@ -376,5 +395,4 @@ async def test_api_auth_rbac_and_multi_tenant_isolation(
             )
             assert patch_cross.status_code == 404
 
-            # Avoid unused import warning while confirming UTC availability
             assert datetime.now(tz=UTC).tzinfo is not None

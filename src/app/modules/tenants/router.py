@@ -2,6 +2,8 @@ import uuid
 
 from fastapi import APIRouter, Request, status
 
+from app.modules.auth.domain.schemas import UserCreateRequest, UserResponse
+from app.modules.auth.services import CurrentTenantId, OwnerUser
 from app.modules.tenants.domain.schemas import (
     BusinessHourInput,
     BusinessHourResponse,
@@ -9,61 +11,25 @@ from app.modules.tenants.domain.schemas import (
     CustomerResponse,
     HolidayCreateRequest,
     HolidayResponse,
-    LoginRequest,
-    TenantBootstrapResponse,
     TenantChannelCreateRequest,
     TenantChannelResponse,
-    TenantCreateRequest,
     TenantResponse,
     TenantUpdateRequest,
-    TokenResponse,
-    UserCreateRequest,
-    UserResponse,
 )
-from app.modules.tenants.services import AuthService, CurrentUser, OwnerUser, TenantService
+from app.modules.tenants.services import TenantService
 from app.shared.db import DbSession
 
-auth_router = APIRouter(prefix="/auth", tags=["auth"])
 tenants_router = APIRouter(prefix="/tenants", tags=["tenants"])
-
-
-@auth_router.post(
-    "/register",
-    response_model=TenantBootstrapResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def register_tenant(
-    payload: TenantCreateRequest,
-    request: Request,
-    db: DbSession,
-) -> TenantBootstrapResponse:
-    service = AuthService(db, request.app.state.settings)
-    return await service.register_tenant(payload)
-
-
-@auth_router.post("/login", response_model=TokenResponse)
-async def login(
-    payload: LoginRequest,
-    request: Request,
-    db: DbSession,
-) -> TokenResponse:
-    service = AuthService(db, request.app.state.settings)
-    return await service.login(payload)
-
-
-@auth_router.get("/me", response_model=UserResponse)
-async def get_me(current_user: CurrentUser) -> UserResponse:
-    return UserResponse.model_validate(current_user)
 
 
 @tenants_router.get("/me", response_model=TenantResponse)
 async def get_my_tenant(
-    current_user: CurrentUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> TenantResponse:
     service = TenantService(db, request.app.state.settings)
-    tenant = await service.get_tenant(current_user.tenant_id)
+    tenant = await service.get_tenant(tenant_id)
     return TenantResponse.model_validate(tenant)
 
 
@@ -71,22 +37,26 @@ async def get_my_tenant(
 async def update_my_tenant(
     payload: TenantUpdateRequest,
     owner: OwnerUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> TenantResponse:
+    _ = owner
     service = TenantService(db, request.app.state.settings)
-    tenant = await service.update_tenant(owner.tenant_id, payload)
+    tenant = await service.update_tenant(tenant_id, payload)
     return TenantResponse.model_validate(tenant)
 
 
 @tenants_router.get("/users", response_model=list[UserResponse])
 async def list_tenant_users(
     owner: OwnerUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> list[UserResponse]:
+    _ = owner
     service = TenantService(db, request.app.state.settings)
-    users = await service.list_users(owner.tenant_id)
+    users = await service.list_users(tenant_id)
     return [UserResponse.model_validate(u) for u in users]
 
 
@@ -98,22 +68,26 @@ async def list_tenant_users(
 async def create_tenant_user(
     payload: UserCreateRequest,
     owner: OwnerUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> UserResponse:
+    _ = owner
     service = TenantService(db, request.app.state.settings)
-    user = await service.create_user(owner.tenant_id, payload)
+    user = await service.create_user(tenant_id, payload)
     return UserResponse.model_validate(user)
 
 
 @tenants_router.get("/channels", response_model=list[TenantChannelResponse])
 async def list_tenant_channels(
     owner: OwnerUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> list[TenantChannelResponse]:
+    _ = owner
     service = TenantService(db, request.app.state.settings)
-    return await service.list_channels(owner.tenant_id)
+    return await service.list_channels(tenant_id)
 
 
 @tenants_router.post(
@@ -124,32 +98,36 @@ async def list_tenant_channels(
 async def create_tenant_channel(
     payload: TenantChannelCreateRequest,
     owner: OwnerUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> TenantChannelResponse:
+    _ = owner
     service = TenantService(db, request.app.state.settings)
-    return await service.create_channel(owner.tenant_id, payload)
+    return await service.create_channel(tenant_id, payload)
 
 
 @tenants_router.delete("/channels/{channel_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_tenant_channel(
     channel_id: uuid.UUID,
     owner: OwnerUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> None:
+    _ = owner
     service = TenantService(db, request.app.state.settings)
-    await service.delete_channel(owner.tenant_id, channel_id)
+    await service.delete_channel(tenant_id, channel_id)
 
 
 @tenants_router.get("/business-hours", response_model=list[BusinessHourResponse])
 async def list_business_hours(
-    current_user: CurrentUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> list[BusinessHourResponse]:
     service = TenantService(db, request.app.state.settings)
-    hours = await service.list_business_hours(current_user.tenant_id)
+    hours = await service.list_business_hours(tenant_id)
     return [BusinessHourResponse.model_validate(h) for h in hours]
 
 
@@ -157,22 +135,24 @@ async def list_business_hours(
 async def replace_business_hours(
     payload: list[BusinessHourInput],
     owner: OwnerUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> list[BusinessHourResponse]:
+    _ = owner
     service = TenantService(db, request.app.state.settings)
-    hours = await service.replace_business_hours(owner.tenant_id, payload)
+    hours = await service.replace_business_hours(tenant_id, payload)
     return [BusinessHourResponse.model_validate(h) for h in hours]
 
 
 @tenants_router.get("/holidays", response_model=list[HolidayResponse])
 async def list_holidays(
-    current_user: CurrentUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> list[HolidayResponse]:
     service = TenantService(db, request.app.state.settings)
-    holidays = await service.list_holidays(current_user.tenant_id)
+    holidays = await service.list_holidays(tenant_id)
     return [HolidayResponse.model_validate(h) for h in holidays]
 
 
@@ -184,11 +164,13 @@ async def list_holidays(
 async def create_holiday(
     payload: HolidayCreateRequest,
     owner: OwnerUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> HolidayResponse:
+    _ = owner
     service = TenantService(db, request.app.state.settings)
-    holiday = await service.create_holiday(owner.tenant_id, payload)
+    holiday = await service.create_holiday(tenant_id, payload)
     return HolidayResponse.model_validate(holiday)
 
 
@@ -196,21 +178,23 @@ async def create_holiday(
 async def delete_holiday(
     holiday_id: uuid.UUID,
     owner: OwnerUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> None:
+    _ = owner
     service = TenantService(db, request.app.state.settings)
-    await service.delete_holiday(owner.tenant_id, holiday_id)
+    await service.delete_holiday(tenant_id, holiday_id)
 
 
 @tenants_router.get("/customers", response_model=list[CustomerResponse])
 async def list_customers(
-    current_user: CurrentUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> list[CustomerResponse]:
     service = TenantService(db, request.app.state.settings)
-    customers = await service.list_customers(current_user.tenant_id)
+    customers = await service.list_customers(tenant_id)
     return [CustomerResponse.model_validate(c) for c in customers]
 
 
@@ -221,10 +205,10 @@ async def list_customers(
 )
 async def create_customer(
     payload: CustomerCreateRequest,
-    current_user: CurrentUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
 ) -> CustomerResponse:
     service = TenantService(db, request.app.state.settings)
-    customer = await service.create_customer(current_user.tenant_id, payload)
+    customer = await service.create_customer(tenant_id, payload)
     return CustomerResponse.model_validate(customer)

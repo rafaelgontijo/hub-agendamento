@@ -5,13 +5,13 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.auth.services import CurrentTenantId
 from app.modules.conversation.repository import SqlAlchemyConversationRepository
 from app.modules.conversation.state_machine import ConversationOrchestrator
 from app.modules.tenants.adapters.sqlalchemy_repo import (
     SqlAlchemyCustomerRepository,
     SqlAlchemyTenantChannelRepository,
 )
-from app.modules.tenants.services import CurrentUser
 from app.shared.db import DbSession
 from app.shared.models import NotFoundError
 from app.shared.redis import RedisClient
@@ -63,28 +63,28 @@ class HumanMessageRequest(BaseModel):
 
 @conversation_router.get("", response_model=list[ConversationResponse])
 async def list_conversations(
-    current_user: CurrentUser,
+    tenant_id: CurrentTenantId,
     db: DbSession,
     conv_status: Annotated[str | None, Query(alias="status")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[ConversationResponse]:
     repo = SqlAlchemyConversationRepository(db)
-    rows = await repo.list_conversations(current_user.tenant_id, status=conv_status, limit=limit)
+    rows = await repo.list_conversations(tenant_id, status=conv_status, limit=limit)
     return [ConversationResponse.model_validate(c) for c in rows]
 
 
 @conversation_router.get("/{conversation_id}/messages", response_model=list[MessageResponse])
 async def list_conversation_messages(
     conversation_id: uuid.UUID,
-    current_user: CurrentUser,
+    tenant_id: CurrentTenantId,
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[MessageResponse]:
     repo = SqlAlchemyConversationRepository(db)
-    conv = await repo.get_by_id(current_user.tenant_id, conversation_id)
+    conv = await repo.get_by_id(tenant_id, conversation_id)
     if conv is None:
         raise NotFoundError("Conversation not found")
-    msgs = await repo.list_recent_messages(current_user.tenant_id, conv.id, limit=limit)
+    msgs = await repo.list_recent_messages(tenant_id, conv.id, limit=limit)
     return [MessageResponse.model_validate(m) for m in msgs]
 
 
@@ -95,13 +95,13 @@ async def list_conversation_messages(
 async def enable_handoff(
     customer_phone: str,
     payload: HandoffEnableRequest,
-    current_user: CurrentUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
     redis: RedisClient,
 ) -> HandoffStatusResponse:
     repo = SqlAlchemyConversationRepository(db)
-    found = await repo.get_by_customer_phone(current_user.tenant_id, customer_phone)
+    found = await repo.get_by_customer_phone(tenant_id, customer_phone)
     conversation = found[1] if found else None
 
     orchestrator = ConversationOrchestrator(
@@ -110,7 +110,7 @@ async def enable_handoff(
         settings=request.app.state.settings,
     )
     until = await orchestrator.activate_handoff(
-        current_user.tenant_id,
+        tenant_id,
         customer_phone,
         conversation=conversation,
         ttl_seconds=payload.ttl_seconds,
@@ -129,13 +129,13 @@ async def enable_handoff(
 )
 async def disable_handoff(
     customer_phone: str,
-    current_user: CurrentUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
     redis: RedisClient,
 ) -> HandoffStatusResponse:
     repo = SqlAlchemyConversationRepository(db)
-    found = await repo.get_by_customer_phone(current_user.tenant_id, customer_phone)
+    found = await repo.get_by_customer_phone(tenant_id, customer_phone)
     conversation = found[1] if found else None
 
     orchestrator = ConversationOrchestrator(
@@ -144,7 +144,7 @@ async def disable_handoff(
         settings=request.app.state.settings,
     )
     await orchestrator.deactivate_handoff(
-        current_user.tenant_id,
+        tenant_id,
         customer_phone,
         conversation=conversation,
     )
@@ -164,7 +164,7 @@ async def disable_handoff(
 async def send_human_message(
     customer_phone: str,
     payload: HumanMessageRequest,
-    current_user: CurrentUser,
+    tenant_id: CurrentTenantId,
     request: Request,
     db: DbSession,
     redis: RedisClient,
@@ -174,9 +174,9 @@ async def send_human_message(
     conv_repo = SqlAlchemyConversationRepository(db)
     channels_repo = SqlAlchemyTenantChannelRepository(db)
 
-    customer = await customers.get_or_create(current_user.tenant_id, phone=customer_phone)
+    customer = await customers.get_or_create(tenant_id, phone=customer_phone)
     conversation = await conv_repo.get_or_create_conversation(
-        current_user.tenant_id,
+        tenant_id,
         customer_id=customer.id,
         channel=payload.channel,
     )
@@ -187,12 +187,12 @@ async def send_human_message(
         settings=request.app.state.settings,
     )
     await orchestrator.activate_handoff(
-        current_user.tenant_id,
+        tenant_id,
         customer_phone,
         conversation=conversation,
     )
 
-    tenant_channels = await channels_repo.list_by_tenant(current_user.tenant_id)
+    tenant_channels = await channels_repo.list_by_tenant(tenant_id)
     active_channel = next(
         (ch for ch in tenant_channels if ch.channel_type == payload.channel and ch.is_active),
         None,
@@ -215,7 +215,7 @@ async def send_human_message(
         )
 
     msg = await conv_repo.add_message(
-        current_user.tenant_id,
+        tenant_id,
         conversation,
         direction="outbound",
         sender_type="human",

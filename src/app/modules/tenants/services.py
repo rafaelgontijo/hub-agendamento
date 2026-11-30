@@ -1,18 +1,17 @@
 import uuid
 from collections.abc import Sequence
-from typing import Annotated
 
-from fastapi import Depends, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
+from app.modules.auth.adapters.sqlalchemy_repo import SqlAlchemyUserRepository
+from app.modules.auth.domain.models import User
+from app.modules.auth.domain.schemas import UserCreateRequest
 from app.modules.tenants.adapters.sqlalchemy_repo import (
     SqlAlchemyCustomerRepository,
     SqlAlchemyTenantChannelRepository,
     SqlAlchemyTenantRepository,
-    SqlAlchemyUserRepository,
 )
 from app.modules.tenants.domain.models import (
     Customer,
@@ -20,112 +19,17 @@ from app.modules.tenants.domain.models import (
     TenantBusinessHour,
     TenantChannel,
     TenantHoliday,
-    User,
 )
 from app.modules.tenants.domain.schemas import (
     BusinessHourInput,
     CustomerCreateRequest,
     HolidayCreateRequest,
-    LoginRequest,
-    TenantBootstrapResponse,
     TenantChannelCreateRequest,
     TenantChannelResponse,
-    TenantCreateRequest,
-    TenantResponse,
     TenantUpdateRequest,
-    TokenResponse,
-    UserCreateRequest,
-    UserResponse,
 )
-from app.shared.db import DbSession
-from app.shared.models import (
-    BusinessRuleError,
-    ConflictError,
-    ForbiddenError,
-    NotFoundError,
-    UnauthorizedError,
-)
-from app.shared.security import (
-    create_access_token,
-    decode_access_token,
-    encrypt_secret,
-    hash_password,
-    verify_password,
-)
-
-_bearer_scheme = HTTPBearer(auto_error=False)
-
-
-class AuthService:
-    def __init__(self, session: AsyncSession, settings: Settings) -> None:
-        self._session = session
-        self._settings = settings
-        self._tenants = SqlAlchemyTenantRepository(session)
-        self._users = SqlAlchemyUserRepository(session)
-
-    async def register_tenant(self, payload: TenantCreateRequest) -> TenantBootstrapResponse:
-        if await self._tenants.get_by_slug(payload.slug) is not None:
-            raise ConflictError("Tenant slug is already in use")
-        normalized_email = payload.owner_email.lower().strip()
-        if await self._users.get_by_email(normalized_email) is not None:
-            raise ConflictError("Email is already registered")
-
-        tenant = Tenant(
-            name=payload.name,
-            slug=payload.slug,
-            business_type=payload.business_type,
-            phone=payload.phone,
-            address=payload.address,
-            timezone=payload.timezone,
-            slot_step_minutes=payload.slot_step_minutes,
-            min_cancellation_hours=payload.min_cancellation_hours,
-            reminder_offsets_minutes=payload.reminder_offsets_minutes,
-        )
-        await self._tenants.create(tenant)
-
-        owner = User(
-            tenant_id=tenant.id,
-            email=normalized_email,
-            name=payload.owner_name,
-            password_hash=hash_password(payload.owner_password),
-            role="owner",
-        )
-        await self._users.create(owner)
-        await self._session.commit()
-        await self._session.refresh(tenant)
-        await self._session.refresh(owner)
-
-        token = create_access_token(
-            user_id=owner.id,
-            tenant_id=tenant.id,
-            role=owner.role,
-            settings=self._settings,
-        )
-        return TenantBootstrapResponse(
-            tenant=TenantResponse.model_validate(tenant),
-            owner=UserResponse.model_validate(owner),
-            access_token=token,
-        )
-
-    async def login(self, payload: LoginRequest) -> TokenResponse:
-        user = await self._users.get_by_email(payload.email)
-        if user is None or not user.is_active:
-            raise UnauthorizedError("Invalid email or password")
-        if not verify_password(payload.password, user.password_hash):
-            raise UnauthorizedError("Invalid email or password")
-
-        token = create_access_token(
-            user_id=user.id,
-            tenant_id=user.tenant_id,
-            role=user.role,
-            settings=self._settings,
-        )
-        return TokenResponse(
-            access_token=token,
-            tenant_id=user.tenant_id,
-            user_id=user.id,
-            role=user.role,
-        )
+from app.shared.models import BusinessRuleError, ConflictError, NotFoundError
+from app.shared.security import encrypt_secret, hash_password
 
 
 class TenantService:
@@ -159,7 +63,7 @@ class TenantService:
         user = User(
             tenant_id=tenant_id,
             email=normalized_email,
-            name=payload.name,
+            full_name=payload.full_name,
             password_hash=hash_password(payload.password),
             role=payload.role,
         )
@@ -199,6 +103,7 @@ class TenantService:
                 payload.flows_private_key_passphrase
             ),
             whatsapp_flow_id=payload.whatsapp_flow_id,
+            is_active=payload.is_active,
         )
         try:
             await self._channels.create(channel)
@@ -317,32 +222,3 @@ class TenantService:
 
     async def list_customers(self, tenant_id: uuid.UUID) -> Sequence[Customer]:
         return await self._customers.list_by_tenant(tenant_id)
-
-
-async def get_current_user(
-    request: Request,
-    db: DbSession,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
-) -> User:
-    """Resolve and validate the authenticated user from a Bearer JWT."""
-    if credentials is None or not credentials.credentials:
-        raise UnauthorizedError("Missing Bearer token")
-    settings: Settings = request.app.state.settings
-    claims = decode_access_token(credentials.credentials, settings)
-    user = await SqlAlchemyUserRepository(db).get_by_id(claims.tenant_id, claims.user_id)
-    if user is None or not user.is_active:
-        raise UnauthorizedError("User not found or inactive")
-    return user
-
-
-async def require_owner(
-    current_user: Annotated[User, Depends(get_current_user)],
-) -> User:
-    """Require owner RBAC role for administrative mutations."""
-    if current_user.role != "owner":
-        raise ForbiddenError("Owner role is required for this action")
-    return current_user
-
-
-CurrentUser = Annotated[User, Depends(get_current_user)]
-OwnerUser = Annotated[User, Depends(require_owner)]
