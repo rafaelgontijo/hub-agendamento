@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     whatsapp_phone_number_id: str = ""
     whatsapp_flows_private_key_pem: SecretStr | None = None
     whatsapp_flows_private_key_passphrase: SecretStr | None = None
+    whatsapp_reminder_template_name: str = "appointment_reminder"
+    whatsapp_reminder_template_lang: str = "pt_BR"
 
     # LLM (pydantic-ai)
     llm_model: str = "google-gla:gemini-3.5-flash-lite"

@@ -166,19 +166,18 @@ async def test_agent_forwards_native_audio_binary_content_and_availability_tool(
         tenant_context_prompt=prompt,
     )
 
-    saw_audio_binary = False
+    saw_audio_binary = {"seen": False}
     target_date = (datetime.now(tz=TZ) + timedelta(days=2)).date().isoformat()
     step = {"count": 0}
 
     def fake_llm(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        nonlocal saw_audio_binary
         for msg in messages:
             for part in getattr(msg, "parts", []):
                 content = getattr(part, "content", None)
                 if isinstance(content, list):
                     for item in content:
                         if isinstance(item, BinaryContent) and item.media_type == "audio/ogg":
-                            saw_audio_binary = True
+                            saw_audio_binary["seen"] = True
 
         # First call invokes check_availability tool; second returns structured output
         if step["count"] == 0:
@@ -217,7 +216,7 @@ async def test_agent_forwards_native_audio_binary_content_and_availability_tool(
         agent=agent,
     )
 
-    assert saw_audio_binary is True
+    assert saw_audio_binary["seen"] is True
     assert output.intent == "start_booking"
     assert output.suggested_service_ids == [svc_id]
     assert output.suggested_date == target_date
